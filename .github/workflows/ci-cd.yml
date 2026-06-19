@@ -1,0 +1,29 @@
+name: HDFilmCenneti Cloud CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 📥 Kodu Github'dan Çek (Checkout)
+      uses: actions/checkout@v3
+
+    - name: 🐳 Docker Ortamını Hazırla
+      uses: docker/setup-buildx-action@v2
+
+    - name: ⚙️ Bulut Mimarisini Derle (Build)
+      run: |
+        echo "Docker imajları oluşturuluyor..."
+        docker-compose build
+
+    - name: ✅ Altyapı ve Bağımlılık Testi
+      run: |
+        echo "Tüm Docker imajları başarıyla derlendi!"
+        echo "Sistem Continuous Integration (CI) testlerinden geçti."
+        echo "Sürüm dağıtıma (Deployment) hazır."

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profilim - HDFilmCenneti</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <style>
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                padding: 15px 5% !important;
+                gap: 15px;
+            }
+
+            .header-user {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .profile-container {
+                margin: 20px auto !important;
+            }
+
+            .glass-card {
+                padding: 25px !important;
+                border-radius: 16px !important;
+            }
+
+            .profile-header {
+                flex-direction: column !important;
+                text-align: center;
+                gap: 15px !important;
+            }
+
+            .avatar-section {
+                width: 100px !important;
+                height: 100px !important;
+                margin: 0 auto;
+            }
+
+            .profile-info-text h1 {
+                font-size: 1.8rem !important;
+            }
+
+            .section-title {
+                font-size: 1.3rem !important;
+                justify-content: center;
+            }
+
+            .form-group label {
+                text-align: left;
+            }
+
+            .form-group div {
+                flex-direction: column;
+                align-items: stretch !important;
+                gap: 10px !important;
+            }
+
+            .btn-primary {
+                width: 100%;
+                justify-content: center;
+                display: flex;
+            }
+        }
+
+        /* Watchlist Show on Hover & Grid Fix */
+        .watchlist-grid {
+            display: grid !important;
+            grid-template-columns: repeat(4, 1fr) !important;
+            gap: 20px !important;
+            width: 100%;
+        }
+
+        .watchlist-item {
+            position: relative;
+            width: 100% !important;
+        }
+
+        .watchlist-item .movie-card {
+            width: 100% !important;
+            aspect-ratio: 2/3 !important;
+            display: block;
+        }
+
+        .btn-remove-watchlist {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(229, 9, 20, 0.9);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            opacity: 0 !important;
+            visibility: hidden !important;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            transform: scale(0.8);
+        }
+
+        .watchlist-item:hover .btn-remove-watchlist {
+            opacity: 1 !important;
+            visibility: visible !important;
+            transform: scale(1);
+        }
+
+        .btn-remove-watchlist:hover {
+            background: #ff0000 !important;
+            transform: scale(1.1) !important;
+        }
+
+        @media (max-width: 1000px) {
+            .watchlist-grid {
+                grid-template-columns: repeat(3, 1fr) !important;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .watchlist-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 10px !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="profile-page">
+    <header
+        style="width: 100%; padding: 20px 5%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 1000;">
+        <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+            <div style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px;">HDFilmCenneti</div>
+        </a>
+        <div class="header-user" style="display: flex; align-items: center; gap: 20px;">
+            <a href="/" style="color: #fff; text-decoration: none; font-weight: 600; font-size: 0.9rem;">
+                <i class="fa-solid fa-house" style="margin-right: 5px;"></i> Katalog
+            </a>
+            {% if session.get('is_admin') %}
+            <a href="{{ url_for('admin_panel') }}"
+                style="color:#fff; text-decoration:none; background:#222; padding:8px 12px; border-radius:8px;">
+                <i class="fa-solid fa-shield-halved" style="margin-right:6px; color:#E50914;"></i>Admin Dashboard
+            </a>
+            {% endif %}
+            <a href="{{ url_for('logout') }}" title="Çıkış Yap"
+                style="color: var(--text-muted); text-decoration: none; font-size: 1.1rem; transition: color 0.3s; display: flex; align-items: center; justify-content: center; width: 35px; height: 35px; border-radius: 50%; background: rgba(255,255,255,0.05); border: 1px solid var(--border);"
+                onmouseover="this.style.color='#E50914'; this.style.borderColor='#E50914'"
+                onmouseout="this.style.color='var(--text-muted)'; this.style.borderColor='var(--border)'">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </a>
+        </div>
+    </header>
+
+    <main class="profile-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Header Card -->
+        <div class="glass-card">
+            <div class="profile-header">
+                <div class="avatar-section">
+                    {% if profile.avatar_url or session.get('avatar_url') %}
+                    <img src="{{ profile.avatar_url or session.get('avatar_url') }}" class="avatar-preview"
+                        alt="Avatar">
+                    {% else %}
+                    <div class="avatar-placeholder">{{ session.get('user_name')[0] | upper if session.get('user_name')
+                        else 'K' }}</div>
+                    {% endif %}
+                </div>
+                <div class="profile-info-text">
+                    <h1>{{ profile.username or 'Kullanıcı' }}</h1>
+                    <p style="color: var(--text-muted);">{{ session.get('user_email') }}</p>
+                </div>
+            </div>
+
+            <form action="{{ url_for('profile') }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="action" value="upload_avatar">
+                <div class="form-group" style="margin-top: 20px;">
+                    <label>Profil Resmi Değiştir</label>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <input type="file" name="avatar" class="form-control" accept="image/*">
+                        <button type="submit" class="btn-primary" style="white-space: nowrap;">Yükle</button>
+                    </div>
+                </div>
+            </form>
+
+            <hr style="border: none; border-top: 1px solid var(--border); margin: 30px 0;">
+
+            <form action="{{ url_for('profile') }}" method="POST">
+                <input type="hidden" name="action" value="update_info">
+                <div class="form-group">
+                    <label>Kullanıcı Adı</label>
+                    <input type="text" name="username" class="form-control" value="{{ profile.username or '' }}"
+                        required>
+                </div>
+                <div class="form-group">
+                    <label>E-posta</label>
+                    <input type="email" class="form-control disabled" value="{{ session.get('user_email') }}" disabled>
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; display: flex;">
+                    <i class="fa-solid fa-check" style="margin-right: 8px;"></i> Bilgileri Güncelle
+                </button>
+            </form>
+        </div>
+
+        <!-- Security Card -->
+        <div class="glass-card">
+            <h2 class="section-title"><i class="fa-solid fa-shield-halved"></i> Hesap Güvenliği</h2>
+            <form action="{{ url_for('profile') }}" method="POST">
+                <input type="hidden" name="action" value="change_password">
+                <div class="form-group">
+                    <label>Yeni Şifre</label>
+                    <input type="password" name="new_password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <div class="form-group">
+                    <label>Yeni Şifre (Tekrar)</label>
+                    <input type="password" name="confirm_password" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn-glow"
+                    style="width: 100%; justify-content: center; display: flex; border-radius: 8px; padding: 12px 30px;">
+                    <i class="fa-solid fa-key" style="margin-right: 8px;"></i> Şifreyi Güncelle
+                </button>
+            </form>
+        </div>
+        <!-- Watchlist Card -->
+        <div class="glass-card" id="watchlist-card">
+            <h2 class="section-title"><i class="fa-solid fa-bookmark"></i> İzleme Listem</h2>
+            {% if watchlist and watchlist|length > 0 %}
+            <div class="watchlist-grid" id="watchlist-grid">
+                {% for m in watchlist %}
+                <div class="watchlist-item" data-id="{{ m.id }}">
+                    <a href="{{ url_for('watch', movie_id=m.id) }}" class="movie-card">
+                        <img src="{{ m.image_url or 'https://via.placeholder.com/400x600?text=No+Poster' }}"
+                            class="card-img" alt="{{ m.title }}">
+                        <div class="card-overlay">
+                            <h3 class="card-title">{{ m.title }}</h3>
+                            <div class="card-meta">
+                                <span>{{ m.year }}</span>
+                                <span>•</span>
+                                <span>{{ m.quality }}</span>
+                            </div>
+                        </div>
+                    </a>
+                    <button class="btn-remove-watchlist" title="Kaldır">&times;</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div id="watchlist-empty" style="color: var(--text-muted); padding: 20px 0;">İzleme listesinde henüz film
+                yok. Player sayfasından ekleyebilirsin.</div>
+            {% endif %}
+        </div>
+    </main>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const grid = document.getElementById('watchlist-grid');
+            const emptyPlaceholder = document.getElementById('watchlist-empty');
+
+            if (!grid) return;
+
+            grid.querySelectorAll('.btn-remove-watchlist').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const container = btn.closest('.watchlist-item');
+                    const movieId = container && container.dataset ? container.dataset.id : null;
+                    if (!movieId) return;
+
+                    if (!confirm('Bu filmi izleme listesinden çıkarmak istediğine emin misin?')) return;
+                    btn.disabled = true;
+
+                    try {
+                        const res = await fetch(`/api/movie/${movieId}/watchlist`, { method: 'POST' });
+                        if (res.status === 401) { window.location.href = '/login'; return; }
+                        const data = await res.json();
+                        if (data.error) throw new Error(data.error || 'Error');
+
+                        if (data.status === 'removed') {
+                            container.remove();
+                            // if now empty, show placeholder
+                            if (grid.children.length === 0) {
+                                const el = document.createElement('div');
+                                el.id = 'watchlist-empty';
+                                el.style.color = 'var(--text-muted)';
+                                el.style.padding = '20px 0';
+                                el.textContent = 'İzleme listesinde henüz film yok. Player sayfasından ekleyebilirsin.';
+                                grid.parentNode.appendChild(el);
+                            }
+                        }
+                    } catch (err) {
+                        console.error('Watchlist remove error:', err);
+                        alert('Hata oluştu.');
+                    } finally {
+                        btn.disabled = false;
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+
+</html>
+
+</html>

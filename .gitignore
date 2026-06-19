@@ -1,0 +1,7 @@
+.env
+key.json
+venv/
+.venv/
+__pycache__/
+*.pyc
+ngrok.exe

@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ movie.title }} - HDFilmCenneti</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.10.0/video-js.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.10.0/video.min.js"></script>
+    <style>
+        /* Video.js Ekran Okuyucu Metinlerini Gizleme Koruması */
+        .vjs-control-text {
+            border: 0 !important;
+            clip: rect(0 0 0 0) !important;
+            height: 1px !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            padding: 0 !important;
+            position: absolute !important;
+            width: 1px !important;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                padding: 15px 5% !important;
+                gap: 15px;
+            }
+
+            .header-search {
+                order: 3;
+                margin: 0 !important;
+                width: 100%;
+            }
+
+            .header-user {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .main-content {
+                padding: 0 !important;
+            }
+
+            .player-outer {
+                border-radius: 0;
+                border: none;
+            }
+
+            .movie-info {
+                flex-direction: column !important;
+                padding: 20px !important;
+                gap: 20px !important;
+                border-radius: 0;
+            }
+
+            .movie-poster-container {
+                width: 120px !important;
+                height: 180px !important;
+                align-self: center;
+            }
+
+            .movie-title {
+                font-size: 1.8rem !important;
+                text-align: center;
+            }
+
+            .meta-badges {
+                justify-content: center;
+            }
+
+            .movie-description {
+                font-size: 0.95rem !important;
+                text-align: center;
+            }
+
+            .cast-title {
+                justify-content: center;
+            }
+
+            .cast-badges-container {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header
+        style="width: 100%; padding: 20px 5%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 1000;">
+        <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+            <div style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px;">HDFilmCenneti</div>
+        </a>
+
+        <div class="header-search"
+            style="display: flex; gap: 15px; align-items: center; flex: 1; justify-content: center; max-width: 600px; margin: 0 40px;">
+            <form action="/" method="GET" style="position: relative; width: 100%;">
+                <input type="text" name="q" placeholder="Hızlı ara..." class="form-control"
+                    style="border-radius: 30px; padding-left: 45px; height: 40px; background: rgba(255,255,255,0.05); font-size: 0.9rem;">
+                <span
+                    style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.5;">🔍</span>
+            </form>
+        </div>
+
+        <div class="header-user" style="display: flex; align-items: center; gap: 15px;">
+            <a href="{{ url_for('profile') }}"
+                style="text-decoration: none; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.05); padding: 5px 15px; border-radius: 20px; border: 1px solid var(--border); transition: all 0.3s; cursor: pointer;"
+                onmouseover="this.style.background='rgba(255,255,255,0.1)'"
+                onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                {% if session.get('avatar_url') %}
+                <img src="{{ session.get('avatar_url') }}"
+                    style="width: 25px; height: 25px; border-radius: 50%; object-fit: cover; border: 1px solid var(--acc-red);">
+                {% else %}
+                <div
+                    style="width: 25px; height: 25px; border-radius: 50%; background: var(--acc-red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 0.7rem; color: #fff;">
+                    {{ session.get('user_name')[0] | upper if session.get('user_name') else 'U' }}</div>
+                {% endif %}
+                <span style="font-weight: 700; font-size: 0.85rem; color: #fff;">{{ session.get('user_name') or 'Profil'
+                    }}</span>
+            </a>
+            {% if session.get('is_admin') %}
+            <a href="{{ url_for('admin_panel') }}" title="Admin Dashboard"
+                style="text-decoration:none; display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:12px; background:rgba(229,9,20,0.12); color:#fff; border:1px solid rgba(229,9,20,0.2);">
+                <i class="fa-solid fa-shield-halved" style="color:#E50914"></i>
+                <span style="font-weight:700; font-size:0.85rem;">Dashboard</span>
+            </a>
+            {% endif %}
+            <a href="{{ url_for('logout') }}" title="Çıkış Yap"
+                style="color: var(--text-muted); text-decoration: none; font-size: 1.1rem; transition: color 0.3s; display: flex; align-items: center; justify-content: center; width: 35px; height: 35px; border-radius: 50%; background: rgba(255,255,255,0.05); border: 1px solid var(--border);"
+                onmouseover="this.style.color='#E50914'; this.style.borderColor='#E50914'"
+                onmouseout="this.style.color='var(--text-muted)'; this.style.borderColor='var(--border)'">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </a>
+        </div>
+    </header>
+
+    <main class="main-content" data-movie-id="{{ movie.id }}" data-user-name="{{ session.get('user_name', 'Misafir') }}"
+        data-avatar-url="{{ session.get('avatar_url') or '' }}">
+        <div class="player-outer" id="player-container">
+            <div class="player-poster-overlay" id="play-overlay" onclick="startVideo()">
+                <img src="{{ movie.image_url or 'https://via.placeholder.com/1280x720?text=' + movie.title }}"
+                    alt="{{ movie.title }}">
+            </div>
+            <div id="video-wrapper" style="width:100%; height:100%; position: relative;">
+                {% if movie.drive_id and (movie.drive_id.endswith('.m3u8') or '/' in movie.drive_id) %}
+                <video id="movie-player" class="video-js vjs-default-skin vjs-big-play-centered" controls preload="auto"
+                    width="100%" height="100%" poster="{{ movie.image_url }}" style="border-radius: 12px;">
+                    <source src="/stream/{{ movie.id }}/{{ movie.drive_id.split('/')[-1] }}"
+                        type="application/x-mpegURL">
+                    <p class="vjs-no-js">
+                        HTML5 Video oynatılamıyor. Lütfen JavaScript'i aktif edin.
+                    </p>
+                </video>
+                {% else %}
+                <iframe id="movie-player" src="https://drive.google.com/file/d/{{ movie.drive_id }}/preview"
+                    allow="autoplay" width="100%" height="100%" frameborder="0"
+                    style="border-radius: 12px; position: absolute; top:0; left:0; width:100%; height:100%; z-index: 1;"
+                    allowfullscreen></iframe>
+
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="display: flex; align-items: center; margin: 15px 0; padding: 0 5px;">
+            <div id="partyNotificationArea" style="display: flex; align-items: center; gap: 8px;"></div>
+        </div>
+        <div class="player-actions">
+            <button class="action-btn {{ 'active like' if user_interaction == 'like' }}" id="like-btn">
+                <i class="fa-solid fa-thumbs-up"></i>
+                <span id="like-count">{{ like_count }}</span>
+            </button>
+            <button class="action-btn {{ 'active dislike' if user_interaction == 'dislike' }}" id="dislike-btn">
+                <i class="fa-solid fa-thumbs-down"></i>
+                <span id="dislike-count">{{ dislike_count }}</span>
+            </button>
+            <button class="action-btn {{ 'active bookmark' if in_watchlist }}" id="watchlist-btn"
+                aria-pressed="{{ 'true' if in_watchlist else 'false' }}" title="İzleme Listesine Ekle/Çıkar">
+                <i class="{{ 'fa-solid' if in_watchlist else 'fa-regular' }} fa-bookmark" id="watchlist-icon"></i>
+            </button>
+            <button class="action-btn" id="resume-btn" style="display:none; margin-left:6px;">
+                <i class="fa-solid fa-play"></i>
+                <span>İzlemeye Devam Et</span>
+            </button>
+            <button class="action-btn" id="createPartyBtn" title="Birlikte İzle"
+                style="color: #ffc107; border-color: rgba(255, 193, 7, 0.2);">
+                <i class="fa-solid fa-users"></i>
+            </button>
+            <button class="action-btn" id="share-btn" onclick="openShareModal()">
+                <i class="fa-solid fa-share-nodes"></i>
+            </button>
+        </div>
+
+        <section class="movie-info">
+            <div class="movie-poster-container">
+                <img src="{{ movie.image_url or 'https://via.placeholder.com/400x600?text=No+Poster' }}"
+                    alt="{{ movie.title }}">
+            </div>
+            <div class="movie-details-content">
+                <h1 class="movie-title">{{ movie.title }}</h1>
+                <div class="meta-badges">
+                    <span class="meta-pill red">{{ movie.quality }}</span>
+                    <span class="meta-pill">{{ movie.year }}</span>
+                    <span class="meta-pill">{{ movie.category }}</span>
+                    {% if movie.duration %}
+                    <span class="meta-pill with-icon"><i class="fa-regular fa-clock"></i> {{ movie.duration }}</span>
+                    {% endif %}
+                    {% if movie.imdb_rating %}
+                    <span class="meta-pill with-icon imdb"><i class="fa-solid fa-star"></i> {{ movie.imdb_rating
+                        }}</span>
+                    {% endif %}
+                </div>
+
+                {% if movie.director %}
+                <div class="movie-director">
+                    <span class="label">Yönetmen:</span> <span class="value">{{ movie.director }}</span>
+                </div>
+                {% endif %}
+
+                <p class="movie-description">
+                    {{ movie.description }}
+                </p>
+
+                {% if movie.cast %}
+                <div class="cast-section">
+                    <div class="cast-title">
+                        <i class="fa-solid fa-users"></i> Oyuncu Kadrosu
+                    </div>
+                    <div class="cast-badges-container">
+                        {% for actor in movie.cast.split(',') %}
+                        <span class="cast-badge">{{ actor.strip() }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="comments-section">
+            <h2 class="section-title">
+                <i class="fa-solid fa-comments"></i>
+                Yorumlar (<span id="total-comments">{{ comments | length }}</span>)
+            </h2>
+
+            <div class="comment-input-container">
+                <textarea class="comment-textarea" placeholder="Düşüncelerini paylaş..." id="comment-input"></textarea>
+                <div class="input-footer">
+                    <button class="btn-primary" id="btn-post-comment">Yorum Yap</button>
+                </div>
+            </div>
+
+            <div class="comments-list" id="comments-list">
+                {% for comment in comments %}
+                <div class="comment-card">
+                    {% if comment.user_avatar %}
+                    <img src="{{ comment.user_avatar }}" class="comment-avatar"
+                        style="object-fit: cover; border: 1px solid var(--border);">
+                    {% else %}
+                    {% if comment.profiles and comment.profiles.username %}
+                    <div class="comment-avatar">{{ comment.profiles.username[0] | upper }}</div>
+                    {% else %}
+                    <div class="comment-avatar">{{ (session.get('user_name')[0] if session.get('user_name') else 'U') |
+                        upper }}</div>
+                    {% endif %}
+                    {% endif %}
+                    <div class="comment-body">
+                        <div class="comment-user-info">
+                            <span class="comment-username">{% if comment.profiles and comment.profiles.username %}{{
+                                comment.profiles.username }}{% else %}{{ session.get('user_name') or 'Kullanıcı' }}{%
+                                endif %}</span>
+                            <span class="comment-date">{{ comment.created_at.split('T')[0] if comment.created_at
+                                }}</span>
+                        </div>
+                        <p class="comment-text">{{ comment.content }}</p>
+                    </div>
+                </div>
+                {% else %}
+                <div id="no-comments-msg" style="text-align: center; color: var(--text-muted); padding: 40px 0;">
+                    Henüz yorum yapılmamış. İlk yorumu sen yap!
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+    </main>
+
+
+    <script>
+        // Global variables for tracking
+        let movie_id = null;
+
+        async function sendPosition(positionSeconds) {
+            if (!movie_id) return;
+            try {
+                const resp = await fetch(`/api/movie/${movie_id}/watch-history`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ position: positionSeconds })
+                });
+                if (resp.status === 401) return;
+            } catch (e) {
+                console.error('Watch history POST error:', e);
+            }
+        }
+
+        function startVideo() {
+            const container = document.getElementById('player-container');
+            const overlay = document.getElementById('play-overlay');
+
+            // Add playing class for CSS transitions
+            container.classList.add('is-playing');
+
+            // Record watch history start immediately
+            sendPosition(0);
+            console.log('Watch history: Start recorded');
+
+            // Play if it is a Video.js player
+            try {
+                if (window.videojs && typeof videojs.getPlayers === 'function' && videojs.getPlayers()['movie-player']) {
+                    videojs('movie-player').play();
+                }
+            } catch (e) {
+                console.error("Video.js play error:", e);
+            }
+
+            // Hide overlay after transition
+            setTimeout(() => {
+                overlay.style.display = 'none';
+            }, 500);
+        }
+
+        // DOM Ready Check
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('HDFilmCenneti Interactive Script Initialized');
+
+            const mainContent = document.querySelector('.main-content');
+            movie_id = mainContent.dataset.movieId;
+            const currentUserName = mainContent.dataset.userName;
+            const currentUserAvatar = (mainContent.dataset.avatarUrl && mainContent.dataset.avatarUrl !== "None") ? mainContent.dataset.avatarUrl : null;
+
+            // --- Like / Dislike Logic (Connected to DB) ---
+            const likeBtn = document.getElementById('like-btn');
+            const dislikeBtn = document.getElementById('dislike-btn');
+            const likeCountLabel = document.getElementById('like-count');
+            const dislikeCountLabel = document.getElementById('dislike-count');
+            const watchlistBtn = document.getElementById('watchlist-btn');
+            const watchlistIcon = document.getElementById('watchlist-icon');
+            const watchlistCount = document.getElementById('watchlist-count');
+
+            async function handleInteraction(type) {
+                try {
+                    const response = await fetch(`/api/movie/${movie_id}/interact`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ type: type })
+                    });
+                    const data = await response.json();
+
+                    if (data.error) throw new Error(data.error);
+
+                    // Update Counts from server
+                    likeCountLabel.innerText = data.likes;
+                    dislikeCountLabel.innerText = data.dislikes;
+
+                    // Update Button States
+                    if (type === 'like') {
+                        if (likeBtn.classList.contains('active')) {
+                            likeBtn.classList.remove('active', 'like');
+                        } else {
+                            likeBtn.classList.add('active', 'like');
+                            dislikeBtn.classList.remove('active', 'dislike');
+                        }
+                    } else if (type === 'dislike') {
+                        if (dislikeBtn.classList.contains('active')) {
+                            dislikeBtn.classList.remove('active', 'dislike');
+                        } else {
+                            dislikeBtn.classList.add('active', 'dislike');
+                            likeBtn.classList.remove('active', 'like');
+                        }
+                    }
+                } catch (err) {
+                    console.error('Interaction error:', err);
+                    alert('İşlem sırasında bir hata oluştu.');
+                }
+            }
+
+            if (likeBtn && dislikeBtn) {
+                likeBtn.addEventListener('click', () => handleInteraction('like'));
+                dislikeBtn.addEventListener('click', () => handleInteraction('dislike'));
+            }
+
+            // --- Watchlist Toggle & Refresh Logic (gelişmiş) ---
+            if (watchlistBtn) {
+                watchlistBtn.addEventListener('click', async (e) => {
+                    try {
+                        if (watchlistBtn.dataset && watchlistBtn.dataset.auth === 'false') {
+                            window.location.href = '/login';
+                            return;
+                        }
+
+                        watchlistBtn.disabled = true;
+                        const response = await fetch(`/api/movie/${movie_id}/watchlist`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' }
+                        });
+
+                        if (response.status === 401) {
+                            window.location.href = '/login';
+                            return;
+                        }
+
+                        const data = await response.json();
+                        if (data.error) throw new Error(data.error || 'Unknown');
+
+                        if (data.status === 'added') {
+                            watchlistBtn.classList.add('active', 'bookmark');
+                            watchlistIcon.classList.replace('fa-regular', 'fa-solid');
+                            watchlistBtn.setAttribute('aria-pressed', 'true');
+                        } else if (data.status === 'removed') {
+                            watchlistBtn.classList.remove('active', 'bookmark');
+                            watchlistIcon.classList.replace('fa-solid', 'fa-regular');
+                            watchlistBtn.setAttribute('aria-pressed', 'false');
+                        }
+
+                    } catch (err) {
+                        console.error('Watchlist error:', err);
+                        alert('İzleme listesi güncellenirken hata oluştu.');
+                    } finally {
+                        watchlistBtn.disabled = false;
+                    }
+                });
+
+                (async () => {
+                    try {
+                        const res = await fetch(`/api/movie/${movie_id}/watchlist`);
+                        if (res.status === 401) {
+                            watchlistBtn.dataset.auth = 'false';
+                            return;
+                        }
+
+                        const json = await res.json();
+                        if (json.in_watchlist) {
+                            watchlistBtn.classList.add('active', 'bookmark');
+                            watchlistIcon.classList.replace('fa-regular', 'fa-solid');
+                            watchlistBtn.setAttribute('aria-pressed', 'true');
+                        } else {
+                            watchlistBtn.classList.remove('active', 'bookmark');
+                            watchlistIcon.classList.replace('fa-solid', 'fa-regular');
+                            watchlistBtn.setAttribute('aria-pressed', 'false');
+                        }
+                    } catch (err) {
+                        console.error('Watchlist refresh error:', err);
+                    }
+                })();
+            }
+
+            // --- Comment Logic (Connected to DB) (güvenli, inline) ---
+            const postBtn = document.getElementById('btn-post-comment');
+            const commentInput = document.getElementById('comment-input');
+            const commentsList = document.getElementById('comments-list');
+            const totalCommentsLabel = document.getElementById('total-comments');
+
+            if (postBtn) {
+                postBtn.addEventListener('click', async () => {
+                    const text = commentInput.value.trim();
+                    if (!text) return;
+
+                    postBtn.disabled = true;
+                    try {
+                        const response = await fetch(`/api/movie/${movie_id}/comment`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ content: text })
+                        });
+                        if (response.status === 401) {
+                            window.location.href = '/login';
+                            return;
+                        }
+
+                        const data = await response.json();
+                        if (data.error) throw new Error(data.error || 'Failed');
+
+                        const userName = currentUserName || 'Kullanıcı';
+                        const userAvatar = currentUserAvatar || null;
+
+                        const card = document.createElement('div');
+                        card.className = 'comment-card';
+
+                        const avatarEl = document.createElement(userAvatar ? 'img' : 'div');
+                        if (userAvatar) {
+                            avatarEl.src = userAvatar;
+                            avatarEl.className = 'comment-avatar';
+                            avatarEl.style.objectFit = 'cover';
+                            avatarEl.style.border = '1px solid var(--border)';
+                        } else {
+                            avatarEl.className = 'comment-avatar';
+                            avatarEl.textContent = (userName && userName[0]) ? userName[0].toUpperCase() : 'U';
+                        }
+
+                        const body = document.createElement('div');
+                        body.className = 'comment-body';
+
+                        const info = document.createElement('div');
+                        info.className = 'comment-user-info';
+
+                        const uname = document.createElement('span');
+                        uname.className = 'comment-username';
+                        uname.textContent = userName;
+
+                        const date = document.createElement('span');
+                        date.className = 'comment-date';
+                        date.textContent = 'Şimdi';
+
+                        info.appendChild(uname);
+                        info.appendChild(date);
+
+                        const p = document.createElement('p');
+                        p.className = 'comment-text';
+                        p.textContent = text;
+
+                        body.appendChild(info);
+                        body.appendChild(p);
+
+                        card.appendChild(avatarEl);
+                        card.appendChild(body);
+
+                        const noMsg = document.getElementById('no-comments-msg');
+                        if (noMsg) noMsg.remove();
+
+                        commentsList.insertAdjacentElement('afterbegin', card);
+                        commentInput.value = '';
+
+                        let currentTotal = parseInt(totalCommentsLabel.innerText) || 0;
+                        totalCommentsLabel.innerText = currentTotal + 1;
+
+                    } catch (err) {
+                        console.error('Comment error:', err);
+                        alert('Yorum gönderilirken bir hata oluştu.');
+                    } finally {
+                        postBtn.disabled = false;
+                    }
+                });
+            }
+
+            // --- Share Modal Clipboard Logic ---
+            const copyBtn = document.getElementById('btn-copy');
+            const shareUrlInput = document.getElementById('share-url-input');
+
+            if (copyBtn && shareUrlInput) {
+                shareUrlInput.value = window.location.href;
+                copyBtn.addEventListener('click', () => {
+                    shareUrlInput.select();
+                    try {
+                        navigator.clipboard.writeText(shareUrlInput.value).then(() => {
+                            showCopySuccess();
+                        }).catch(() => {
+                            document.execCommand('copy');
+                            showCopySuccess();
+                        });
+                    } catch (e) {
+                        document.execCommand('copy');
+                        showCopySuccess();
+                    }
+                });
+
+                function showCopySuccess() {
+                    const icon = copyBtn.querySelector('i');
+                    if (icon) icon.classList.replace('fa-copy', 'fa-check');
+                    copyBtn.classList.add('success');
+                    setTimeout(() => {
+                        if (icon) icon.classList.replace('fa-check', 'fa-copy');
+                        copyBtn.classList.remove('success');
+                    }, 2000);
+                }
+            }
+
+            // --- Watch Party Modal Clipboard Logic ---
+            const partyCopyBtn = document.getElementById('btn-party-copy');
+            const partyUrlInput = document.getElementById('party-url-input');
+
+            if (partyCopyBtn && partyUrlInput) {
+                partyCopyBtn.addEventListener('click', () => {
+                    partyUrlInput.select();
+                    try {
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(partyUrlInput.value).then(() => {
+                                showCopySuccessParty();
+                            }).catch(() => {
+                                document.execCommand('copy');
+                                showCopySuccessParty();
+                            });
+                        } else {
+                            document.execCommand('copy');
+                            showCopySuccessParty();
+                        }
+                    } catch (e) {
+                        document.execCommand('copy');
+                        showCopySuccessParty();
+                    }
+                });
+
+                function showCopySuccessParty() {
+                    const icon = partyCopyBtn.querySelector('i');
+                    if (icon) icon.classList.replace('fa-copy', 'fa-check');
+                    partyCopyBtn.classList.add('success');
+                    setTimeout(() => {
+                        if (icon) icon.classList.replace('fa-check', 'fa-copy');
+                        partyCopyBtn.classList.remove('success');
+                    }, 2000);
+                }
+            }
+
+            // --- Watch History ---
+            const resumeBtn = document.getElementById('resume-btn');
+
+            (async () => {
+                try {
+                    const res = await fetch(`/api/movie/${movie_id}/watch-history`);
+                    if (res.status === 401) return;
+                    const json = await res.json();
+                    const pos = parseFloat(json.position) || 0;
+                    if (pos > 10 && resumeBtn) {
+                        resumeBtn.style.display = 'inline-flex';
+                        resumeBtn.dataset.position = pos;
+                    }
+                } catch (e) {
+                    console.error('Watch history fetch error:', e);
+                }
+            })();
+
+            // Detect HTML5 video and initialize Video.js
+            let html5Video = document.querySelector('video');
+            let vjsPlayer = null;
+            if (html5Video && window.videojs) {
+                try {
+                    vjsPlayer = videojs('movie-player', {
+                        controls: true,
+                        playbackRates: [0.5, 1, 1.25, 1.5, 2]
+                    });
+                    console.log('Video.js player successfully initialized.');
+                } catch (e) {
+                    console.error('Error initializing Video.js:', e);
+                }
+            }
+
+            function getCurrentTime() {
+                try {
+                    if (vjsPlayer && typeof vjsPlayer.currentTime === 'function') return vjsPlayer.currentTime();
+                    if (html5Video) return html5Video.currentTime;
+                } catch (e) { return null; }
+                return null;
+            }
+
+            let lastSavedPos = 0;
+            let watchIntervalId = null;
+
+            function startWatchTimer() {
+                if (watchIntervalId) return;
+                watchIntervalId = setInterval(async () => {
+                    const t = getCurrentTime();
+                    if (t === null || isNaN(t)) return;
+                    if (Math.abs(t - lastSavedPos) >= 10) {
+                        await sendPosition(t);
+                        lastSavedPos = t;
+                    }
+                }, 10000);
+            }
+
+            function stopWatchTimer() {
+                if (watchIntervalId) { clearInterval(watchIntervalId); watchIntervalId = null; }
+            }
+
+            if (vjsPlayer) {
+                vjsPlayer.on && vjsPlayer.on('play', startWatchTimer);
+                vjsPlayer.on && vjsPlayer.on('pause', stopWatchTimer);
+                vjsPlayer.on && vjsPlayer.on('ended', async () => { stopWatchTimer(); await sendPosition(vjsPlayer.currentTime()); });
+            } else if (html5Video) {
+                html5Video.addEventListener('play', startWatchTimer);
+                html5Video.addEventListener('pause', stopWatchTimer);
+                html5Video.addEventListener('ended', async () => { stopWatchTimer(); await sendPosition(html5Video.currentTime); });
+            }
+
+            if (resumeBtn) {
+                resumeBtn.addEventListener('click', () => {
+                    const pos = parseFloat(resumeBtn.dataset.position) || 0;
+                    if (vjsPlayer && typeof vjsPlayer.currentTime === 'function') {
+                        vjsPlayer.currentTime(pos);
+                        vjsPlayer.play();
+                    } else if (html5Video) {
+                        html5Video.currentTime = pos;
+                        html5Video.play();
+                    } else {
+                        alert('Oynatıcı bulunamadı veya iframe içinde olduğu için otomatik atlama desteklenmiyor.');
+                    }
+                    resumeBtn.style.display = 'none';
+                });
+            }
+
+            // ==========================================
+            // YENİ EKLENEN: WATCH PARTY (BİRLİKTE İZLE) SİSTEMİ
+            // ==========================================
+            const partySocket = io();
+            const urlParams = new URLSearchParams(window.location.search);
+            let partyId = urlParams.get('party_id');
+            let partyMembers = [];
+
+            const activePlayer = vjsPlayer || html5Video;
+
+            // Eşleşen üyeleri ekleme ve UI güncelleme
+            function updatePartyUI() {
+                const container = document.getElementById('partyNotificationArea');
+                if (!container) return;
+
+                if (partyMembers.length === 0) {
+                    container.innerHTML = '';
+                    return;
+                }
+
+                let html = '<span style="color: var(--text-muted); font-size: 0.85rem; font-weight: 500; margin-right: 4px;">Arkadaşlar:</span>';
+
+                partyMembers.forEach(member => {
+                    const isSelf = member.user_name === currentUserName;
+                    const badgeStyle = isSelf
+                        ? 'background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1); color: #fff;'
+                        : 'background: rgba(255, 193, 7, 0.15); border: 1px solid #ffc107; color: #ffc107;';
+
+                    const avatarImg = member.avatar_url
+                        ? `<img src="${member.avatar_url}" style="width: 18px; height: 18px; border-radius: 50%; object-fit: cover;">`
+                        : `<div style="width: 18px; height: 18px; border-radius: 50%; background: ${isSelf ? '#555' : '#ffc107'}; color: ${isSelf ? '#fff' : '#000'}; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: bold;">${member.user_name[0].toUpperCase()}</div>`;
+
+                    html += `
+                        <div style="display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; ${badgeStyle}">
+                            ${avatarImg}
+                            <span>${isSelf ? 'Sen' : member.user_name}</span>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = html;
+            }
+
+            function addPartyMember(username, avatar) {
+                if (!partyMembers.some(m => m.user_name === username)) {
+                    partyMembers.push({ user_name: username, avatar_url: avatar });
+                    updatePartyUI();
+                }
+            }
+
+            // 1. ODA OLUŞTURMA & LİNK KOPYALAMA (Her zaman aktif olmalı, iframe olsa bile buton çalışmalı)
+            const createPartyBtn = document.getElementById('createPartyBtn');
+            if (createPartyBtn) {
+                createPartyBtn.addEventListener('click', function () {
+                    if (!partyId) {
+                        partyId = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+                        partySocket.emit('join_watch_party', { party_id: partyId });
+                        addPartyMember(currentUserName, currentUserAvatar);
+                    }
+
+                    const inviteLink = window.location.origin + window.location.pathname + "?party_id=" + partyId;
+
+                    // Modal'ı aç ve linki yerleştir
+                    openPartyModal(inviteLink);
+                });
+            }
+
+            if (activePlayer) {
+                // Yardımcı fonksiyonlar: Kendi olaylarımızı tetiklemeden oynatıcıyı kontrol eder
+                function safePlay(time) {
+                    unbindPlayerEvents();
+
+                    const overlay = document.getElementById('play-overlay');
+                    if (overlay && overlay.style.display !== 'none') {
+                        startVideo();
+                    }
+
+                    if (vjsPlayer) {
+                        if (time !== undefined) vjsPlayer.currentTime(time);
+                        vjsPlayer.play();
+                    } else if (html5Video) {
+                        if (time !== undefined) html5Video.currentTime = time;
+                        html5Video.play();
+                    }
+
+                    setTimeout(bindPlayerEvents, 600);
+                }
+
+                function safePause() {
+                    unbindPlayerEvents();
+
+                    if (vjsPlayer) {
+                        vjsPlayer.pause();
+                    } else if (html5Video) {
+                        html5Video.pause();
+                    }
+
+                    setTimeout(bindPlayerEvents, 600);
+                }
+
+                function safeSeek(time, playAfterSeek) {
+                    unbindPlayerEvents();
+
+                    if (vjsPlayer) {
+                        vjsPlayer.currentTime(time);
+                        if (playAfterSeek) {
+                            vjsPlayer.one('seeked', () => {
+                                safePlay();
+                                if (partyId) partySocket.emit('party_play', { party_id: partyId, time: time });
+                            });
+                        } else {
+                            vjsPlayer.pause();
+                        }
+                    } else if (html5Video) {
+                        html5Video.currentTime = time;
+                        if (playAfterSeek) {
+                            const onSeeked = () => {
+                                html5Video.removeEventListener('seeked', onSeeked);
+                                safePlay();
+                                if (partyId) partySocket.emit('party_play', { party_id: partyId, time: time });
+                            };
+                            html5Video.addEventListener('seeked', onSeeked);
+                        } else {
+                            html5Video.pause();
+                        }
+                    }
+
+                    setTimeout(bindPlayerEvents, 600);
+                }
+
+                // Eğer linkten tıklandıysa direkt odaya katıl
+                if (partyId) {
+                    partySocket.emit('join_watch_party', { party_id: partyId });
+                    addPartyMember(currentUserName, currentUserAvatar);
+                }
+
+                // 2. KENDİ VİDEO EYLEMLERİMİZİ SUNUCUYA BİLDİRME
+                function emitPlay() {
+                    if (partyId) partySocket.emit('party_play', { party_id: partyId, time: getCurrentTime() });
+                }
+                function emitPause() {
+                    if (partyId) partySocket.emit('party_pause', { party_id: partyId, time: getCurrentTime() });
+                }
+                function emitSeek() {
+                    if (partyId) {
+                        // Bir taraf ileri-geri sardığında arabellek (buffering) farkından
+                        // dolayı zaman kaymasını önlemek için iki tarafı da duraklatıp eşitliyoruz.
+                        safePause();
+                        partySocket.emit('party_seek', { party_id: partyId, time: getCurrentTime() });
+                    }
+                }
+
+                // Eylemleri dinamik bağlama/çözme (Sonsuz geri besleme döngüsünü %100 önler)
+                function bindPlayerEvents() {
+                    if (vjsPlayer) {
+                        vjsPlayer.on('play', emitPlay);
+                        vjsPlayer.on('pause', emitPause);
+                        vjsPlayer.on('seeked', emitSeek);
+                    } else if (html5Video) {
+                        html5Video.addEventListener('play', emitPlay);
+                        html5Video.addEventListener('pause', emitPause);
+                        html5Video.addEventListener('seeked', emitSeek);
+                    }
+                }
+
+                function unbindPlayerEvents() {
+                    if (vjsPlayer) {
+                        vjsPlayer.off('play', emitPlay);
+                        vjsPlayer.off('pause', emitPause);
+                        vjsPlayer.off('seeked', emitSeek);
+                    } else if (html5Video) {
+                        html5Video.removeEventListener('play', emitPlay);
+                        html5Video.removeEventListener('pause', emitPause);
+                        html5Video.removeEventListener('seeked', emitSeek);
+                    }
+                }
+
+                // İlk başta olayları bağla
+                bindPlayerEvents();
+
+                // 3. ARKADAŞTAN GELEN EYLEMLERİ ALIP VİDEOYA UYGULAMA
+                partySocket.on('sync_play', (data) => {
+                    safePlay(data.time);
+                });
+
+                partySocket.on('sync_pause', (data) => {
+                    safePause();
+                });
+
+                partySocket.on('sync_seek', (data) => {
+                    safeSeek(data.time, true);
+                });
+
+                partySocket.on('announce_presence', (data) => {
+                    addPartyMember(data.user_name, data.avatar_url);
+
+                    // Biz de kendimizi duyurarak yeni katılan kişinin bizi keşfetmesini sağlıyoruz
+                    if (data.user_name !== currentUserName) {
+                        partySocket.emit('respond_presence', {
+                            party_id: partyId,
+                            user_name: currentUserName,
+                            avatar_url: currentUserAvatar
+                        });
+                    }
+                });
+
+                partySocket.on('member_left', (data) => {
+                    // Ayrılan üyeyi listeden temizle ve arayüzü güncelle
+                    partyMembers = partyMembers.filter(m => m.user_name !== data.user_name);
+                    updatePartyUI();
+                });
+            }
+            // ==========================================
+            // / WATCH PARTY SİSTEMİ SONU
+            // ==========================================
+        });
+
+        // --- Global Share Modal Functions (Failsafe) ---
+        function openShareModal() {
+            const modal = document.getElementById('share-modal-overlay');
+            if (modal) {
+                modal.classList.add('active');
+                document.getElementById('share-url-input').value = window.location.href;
+            }
+        }
+
+        function closeShareModal() {
+            const modal = document.getElementById('share-modal-overlay');
+            if (modal) modal.classList.remove('active');
+        }
+
+        // --- Global Watch Party Modal Functions ---
+        function openPartyModal(link) {
+            const modal = document.getElementById('party-modal-overlay');
+            if (modal) {
+                modal.classList.add('active');
+                const input = document.getElementById('party-url-input');
+                if (input) {
+                    input.value = link;
+                    input.select();
+                }
+            }
+        }
+
+        function closePartyModal() {
+            const modal = document.getElementById('party-modal-overlay');
+            if (modal) modal.classList.remove('active');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeShareModal();
+                closePartyModal();
+            }
+        });
+    </script>
+
+    <div class="modal-overlay" id="share-modal-overlay" onclick="closeShareModal()">
+        <div class="share-modal" onclick="event.stopPropagation()">
+            <i class="fa-solid fa-xmark close-modal" onclick="closeShareModal()"></i>
+            <h2 class="share-title">Filmi Paylaş</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">Bu filmi arkadaşlarınla paylaşmak için aşağıdaki
+                linki kopyala.</p>
+            <div class="copy-link-container">
+                <input type="text" class="share-url" id="share-url-input" readonly>
+                <button class="btn-copy" id="btn-copy" title="Kopyala"><i class="fa-solid fa-copy"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="party-modal-overlay" onclick="closePartyModal()">
+        <div class="share-modal" onclick="event.stopPropagation()">
+            <i class="fa-solid fa-xmark close-modal" onclick="closePartyModal()"></i>
+            <h2 class="share-title" style="color: #ffc107;"><i class="fa-solid fa-users"
+                    style="margin-right: 8px;"></i>Birlikte İzle</h2>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">Arkadaşınızla aynı anda izlemek için aşağıdaki
+                davet linkini gönderin.</p>
+            <div class="copy-link-container">
+                <input type="text" class="share-url" id="party-url-input" readonly>
+                <button class="btn-copy" id="btn-party-copy" title="Kopyala"
+                    style="background: #ffc107; color: black; border-color: #ffc107;"><i
+                        class="fa-solid fa-copy"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="chat-widget">
+        <div id="chat-btn" onclick="toggleChat()">💬</div>
+        <div id="chat-window">
+            <div class="chat-header">
+                HDFilmCenneti Asistan
+                <div style="display:flex; gap: 10px; align-items:center;">
+                    <button id="end-chat-btn" onclick="endChat()"
+                        style="display:none; background:#E50914; border:none; color:white; font-size:0.7rem; padding:3px 8px; border-radius:4px; cursor:pointer;">Sonlandır</button>
+                    <button onclick="toggleChat()"
+                        style="background: none; border: none; color: white; cursor: pointer; font-size: 1.2rem;">&times;</button>
+                </div>
+            </div>
+            <div class="chat-body" id="chat-messages">
+                <div class="message bot-message">Merhaba! Ben HDFilmCenneti Asistan. Film aramak veya teknik destek
+                    almak için
+                    bana yazabilirsin.</div>
+            </div>
+            <div class="chat-footer">
+                <input type="text" id="chat-input" placeholder="Bir soru sorun..." onkeypress="handleKeyPress(event)">
+                <button onclick="sendMessage()">Gönder</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const movieId = "{{ movie.id }}";
+        let isLiveChat = false;
+        let socket = null;
+        let currentSessionId = null;
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const res = await fetch('/api/chat/session');
+                const data = await res.json();
+                if (data.session) {
+                    initLiveChat(data.session.id);
+                    renderHistory(data.history);
+                }
+            } catch (e) { console.log("Session check error", e); }
+        });
+
+        function renderHistory(history) {
+            const chatMessages = document.getElementById('chat-messages');
+            chatMessages.innerHTML = '';
+
+            history.forEach(msg => {
+                if (msg.user_message) {
+                    const msgDiv = document.createElement('div');
+                    msgDiv.className = 'message user-message';
+                    msgDiv.textContent = msg.user_message;
+                    chatMessages.appendChild(msgDiv);
+                }
+                if (msg.bot_response) {
+                    const isFromAdmin = msg.sender_type === 'admin';
+                    const isFromBot = msg.sender_type === 'bot';
+
+                    const msgDiv = document.createElement('div');
+                    msgDiv.className = 'message bot-message';
+                    if (isFromAdmin || isFromBot) {
+                        msgDiv.style.background = '#E50914';
+                        msgDiv.style.color = 'white';
+                        msgDiv.style.border = '1px solid #ff4444';
+                    }
+
+                    if (isFromAdmin) {
+                        const b = document.createElement('b');
+                        b.textContent = 'Temsilci: ';
+                        msgDiv.appendChild(b);
+                    } else if (isFromBot) {
+                        const b = document.createElement('b');
+                        b.textContent = 'Bot: ';
+                        msgDiv.appendChild(b);
+                    }
+
+                    const textNode = document.createTextNode(msg.bot_response);
+                    msgDiv.appendChild(textNode);
+                    chatMessages.appendChild(msgDiv);
+                }
+            });
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function initLiveChat(sessionId) {
+            currentSessionId = sessionId;
+            isLiveChat = true;
+            if (!socket) socket = io();
+            socket.emit('join', { room: sessionId });
+
+            socket.on('admin_reply_to_user', (adminData) => {
+                const chatMessages = document.getElementById('chat-messages');
+                const msgDiv = document.createElement('div');
+                msgDiv.className = 'message bot-message';
+                msgDiv.style.background = '#E50914';
+                msgDiv.style.color = 'white';
+                msgDiv.style.border = '1px solid #ff4444';
+
+                const b = document.createElement('b');
+                b.textContent = 'Temsilci: ';
+                msgDiv.appendChild(b);
+
+                const textNode = document.createTextNode(adminData.reply);
+                msgDiv.appendChild(textNode);
+
+                chatMessages.appendChild(msgDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            });
+
+            socket.on('session_closed', () => {
+                isLiveChat = false;
+                const chatMessages = document.getElementById('chat-messages');
+                chatMessages.innerHTML += `<div class="message bot-message" style="background: #333; color: #aaa; text-align:center;">— Sohbet Sonlandırıldı —</div>`;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                document.getElementById('chat-input').disabled = true;
+                document.getElementById('end-chat-btn').style.display = 'none';
+
+                if (socket) {
+                    socket.disconnect();
+                    socket = null;
+                }
+
+                setTimeout(() => {
+                    chatMessages.innerHTML = `<div class="message bot-message">Merhaba! Ben HDFilmCenneti Asistan. Film aramak veya teknik destek almak için bana yazabilirsin.</div>`;
+                    const inputEl = document.getElementById('chat-input');
+                    inputEl.disabled = false;
+                    inputEl.value = '';
+                    currentSessionId = null;
+                }, 2500);
+            });
+
+            const chatInputEl = document.getElementById('chat-input');
+            let typingTimeout = null;
+            if (chatInputEl) {
+                chatInputEl.addEventListener('input', () => {
+                    if (isLiveChat && socket) {
+                        socket.emit('typing', { room: currentSessionId });
+                        if (typingTimeout) clearTimeout(typingTimeout);
+                        typingTimeout = setTimeout(() => {
+                            socket.emit('stop_typing', { room: currentSessionId });
+                        }, 2000);
+                    }
+                });
+            }
+
+            document.getElementById('end-chat-btn').style.display = 'block';
+        }
+
+        async function endChat() {
+            if (!currentSessionId) return;
+            if (!confirm('Sohbeti sonlandırmak istediğinize emin misiniz?')) return;
+
+            try {
+                await fetch('/api/chat/session/close', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: currentSessionId })
+                });
+            } catch (e) { console.error("Error closing session", e); }
+        }
+
+        function toggleChat() {
+            const win = document.getElementById('chat-window');
+            win.style.display = win.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+
+        async function sendMessage() {
+            const inputField = document.getElementById('chat-input');
+            const chatMessages = document.getElementById('chat-messages');
+            const messageText = inputField.value.trim();
+            if (!messageText) return;
+
+            const userTs = new Date().toLocaleTimeString('tr-TR');
+            const uMsgDiv = document.createElement('div');
+            uMsgDiv.className = 'message user-message';
+            uMsgDiv.textContent = messageText;
+
+            const tsDiv = document.createElement('div');
+            tsDiv.style.cssText = 'font-size:0.75rem;color:#999;margin-top:6px;';
+            tsDiv.textContent = userTs;
+            uMsgDiv.appendChild(tsDiv);
+
+            chatMessages.appendChild(uMsgDiv);
+            inputField.value = '';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            if (isLiveChat) {
+                socket.emit('user_live_message', { message: messageText, room: currentSessionId });
+                try { socket.emit('stop_typing', { room: currentSessionId }); } catch (e) { }
+                return;
+            }
+
+            const typingId = 'typing-' + Date.now();
+            const typingDiv = document.createElement('div');
+            typingDiv.id = typingId;
+            typingDiv.className = 'message bot-message';
+            typingDiv.style.opacity = '0.6';
+            typingDiv.textContent = 'Düşünüyor...';
+            chatMessages.appendChild(typingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: messageText,
+                        movie_id: (typeof movieId !== 'undefined' ? movieId : null)
+                    })
+                });
+
+                const data = await response.json();
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+
+                if (data.action === 'start_live_chat') {
+                    const sessRes = await fetch('/api/chat/session/start', { method: 'POST' });
+                    const sessData = await sessRes.json();
+                    if (sessData.session) {
+                        initLiveChat(sessData.session.id);
+                    }
+                }
+
+                const botMsgDiv = document.createElement('div');
+                botMsgDiv.className = 'message bot-message';
+                botMsgDiv.textContent = data.reply;
+
+                if (data.movie_id) {
+                    const linkDiv = document.createElement('div');
+                    const link = document.createElement('a');
+                    link.href = `/watch/${data.movie_id}`;
+                    link.className = 'recommend-btn';
+                    link.style.cssText = 'display:inline-block; margin-top:10px; padding:5px 10px; background:#E50914; color:white; border-radius:5px; text-decoration:none; font-size:0.8rem;';
+                    link.textContent = 'Önerilen Filme Git';
+                    linkDiv.appendChild(link);
+                    botMsgDiv.appendChild(linkDiv);
+                }
+
+                if (data.log_id && !isLiveChat) {
+                    const feedbackDiv = document.createElement('div');
+                    feedbackDiv.style.cssText = 'margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 5px; font-size: 0.8rem;';
+
+                    const thumbUp = document.createElement('span');
+                    thumbUp.style.cssText = 'cursor:pointer; margin-right:10px;';
+                    thumbUp.textContent = '👍 İyi';
+                    thumbUp.onclick = function () { sendFeedback(data.log_id, true, this); };
+
+                    const thumbDown = document.createElement('span');
+                    thumbDown.style.cssText = 'cursor:pointer;';
+                    thumbDown.textContent = '👎 Kötü';
+                    thumbDown.onclick = function () { sendFeedback(data.log_id, false, this); };
+
+                    feedbackDiv.appendChild(thumbUp);
+                    feedbackDiv.appendChild(thumbDown);
+                    botMsgDiv.appendChild(feedbackDiv);
+                }
+
+                chatMessages.appendChild(botMsgDiv);
+
+                if (data.buttons && data.buttons.length > 0) {
+                    const suggestionsDiv = document.createElement('div');
+                    suggestionsDiv.className = 'chat-suggestions';
+                    suggestionsDiv.style.cssText = 'display: flex; flex-direction: column; gap: 8px; margin-top: 5px; margin-bottom: 10px; padding-left: 10px; padding-right: 20%;';
+
+                    data.buttons.forEach(btnText => {
+                        const btn = document.createElement('button');
+                        btn.style.cssText = 'background: rgba(229, 9, 20, 0.1); border: 1px solid #E50914; color: white; padding: 8px 15px; border-radius: 20px; cursor: pointer; text-align: left; font-size: 0.85rem; transition: all 0.3s ease;';
+                        btn.textContent = btnText;
+                        btn.onclick = function () {
+                            document.getElementById('chat-input').value = btnText;
+                            sendMessage();
+                        };
+                        suggestionsDiv.appendChild(btn);
+                    });
+                    chatMessages.appendChild(suggestionsDiv);
+                }
+
+            } catch (error) {
+                console.error("Chat Error:", error);
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+                const errDiv = document.createElement('div');
+                errDiv.className = 'message bot-message';
+                errDiv.style.color = '#ff4444';
+                errDiv.textContent = 'Bağlantı hatası oluştu.';
+                chatMessages.appendChild(errDiv);
+            }
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function sendFeedback(logId, isPositive, element) {
+            const parentDiv = element.parentElement;
+            parentDiv.innerHTML = `<span style="color: #2ecc71; font-weight: bold;">Teşekkürler!</span>`;
+            try {
+                await fetch('/api/chat/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ log_id: logId, is_positive: isPositive })
+                });
+            } catch (error) {
+                console.error('Feedback hatası:', error);
+            }
+        }
+    </script>
+    <a href="https://t.me/FilmAsistanBot" target="_blank" rel="noopener noreferrer" id="telegram-float-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512" class="tg-svg-icon">
+            <path
+                d="M248 8C111 8 0 119 0 256s111 248 248 248 248-111 248-248S385 8 248 8zm121.8 169.9l-40.7 191.8c-3 13.6-11.1 16.9-22.4 10.5l-62-45.7-29.9 28.8c-3.3 3.3-6.1 6.1-12.5 6.1l4.4-63.1 114.9-103.8c5-4.4-1.1-6.9-7.7-2.5l-142 89.4-61.2-19.1c-13.3-4.2-13.6-13.3 2.8-19.7l239.1-92.2c11.1-4 20.8 2.7 17.2 19.5z" />
+        </svg>
+        <span>Telegram</span>
+    </a>
+
+    <style>
+        /* Telegram Butonu Özel Stilleri */
+        #telegram-float-btn {
+            position: fixed;
+            bottom: 30px;
+            /* Ekranın en altından 30px yukarıda */
+            right: 30px;
+            /* Ekranın sağından 30px içeride */
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #2abeef, #229ed9);
+            color: #ffffff !important;
+            text-decoration: none !important;
+            padding: 12px 22px;
+            border-radius: 50px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-weight: 600;
+            font-size: 15px;
+            box-shadow: 0 4px 15px rgba(34, 158, 217, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        #telegram-float-btn .tg-svg-icon {
+            width: 20px;
+            height: 20px;
+            fill: #ffffff;
+            margin-right: 10px;
+        }
+
+        #telegram-float-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(34, 158, 217, 0.6);
+            background: linear-gradient(135deg, #229ed9, #1e87ba);
+        }
+
+        /* Mobil uyumluluk */
+        @media (max-width: 576px) {
+            #telegram-float-btn {
+                bottom: 20px;
+                right: 20px;
+                padding: 10px 18px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</body>
+
+</html>

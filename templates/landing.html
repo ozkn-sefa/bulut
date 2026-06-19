@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HDFilmCenneti - Premium Film Deneyimi</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <style>
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column !important;
+                padding: 20px 5% !important;
+                gap: 15px !important;
+                background: rgba(0, 0, 0, 0.8);
+                backdrop-filter: blur(10px);
+            }
+
+            .hero-title {
+                font-size: 2.5rem !important;
+            }
+
+            .hero-subtitle {
+                font-size: 1.1rem !important;
+            }
+
+            .hero-btns {
+                flex-direction: column;
+                gap: 15px;
+                width: 100%;
+                align-items: center;
+            }
+
+            .btn-glow,
+            .btn-glass {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .features-section {
+                padding: 40px 5% !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header
+        style="width: 100%; padding: 20px 5%; display: flex; justify-content: space-between; align-items: center; position: absolute; z-index: 10;">
+        <div style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px;">HDFilmCenneti</div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <a href="{{ url_for('login') }}"
+                style="color: #fff; text-decoration: none; font-weight: 700; font-size: 0.9rem; transition: color 0.3s;"
+                onmouseover="this.style.color='var(--acc-red)'" onmouseout="this.style.color='#fff'">Giriş Yap</a>
+            <a href="{{ url_for('signup') }}" class="btn-glow" style="padding: 8px 18px; font-size: 0.85rem;">Şimdi
+                Kaydol</a>
+        </div>
+    </header>
+
+    <main class="main-content" style="max-width: 100%; padding: 0;">
+        <section class="hero-section landing-hero">
+            <div class="hero-bg"></div>
+            <div class="hero-content">
+                <h1 class="hero-title">Sınırsız Film, <span class="highlight">Pixel-Perfect</span> Kalite</h1>
+                <p class="hero-subtitle">Cloudflare R2 gücüyle en sevdiğiniz filmleri yüksek kalitede, reklamsız ve
+                    akıcı
+                    bir şekilde izleyin. Sinema deneyimini evinize getirin.</p>
+                <div class="hero-btns">
+                    <a href="{{ url_for('signup') }}" class="btn-glow">ÜCRETSİZ BAŞLA <i class="fa-solid fa-arrow-right"
+                            style="margin-left: 8px;"></i></a>
+                    <a href="{{ url_for('login') }}" class="btn-glass">GİRİŞ YAP</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="features-section">
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-bolt"></i></div>
+                <h3>Işık Hızında</h3>
+                <p>Gelişmiş bulut mimarisi sayesinde kesintisiz ve beklemesiz oynatma deneyimi.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-gem"></i></div>
+                <h3>Premium Kalite</h3>
+                <p>1080p ve kayıpsız ses formatlarıyla filmleri tasarlandığı gibi izleyin.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                <h3>Her Yerde Seninle</h3>
+                <p>Telefon, tablet veya bilgisayar ekranınıza tam duyarlı pixel-perfect tasarım.</p>
+            </div>
+        </section>
+    </main>
+
+
+</body>
+
+</html>

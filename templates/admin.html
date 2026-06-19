@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canlı Destek - Admin Paneli</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        :root {
+            --bg-black: #080808;
+            --acc-red: #E50914;
+            --border: rgba(255, 255, 255, 0.1);
+            --text-muted: #999999;
+        }
+
+        body {
+            background: var(--bg-black);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: block !important;
+        }
+
+        .admin-wrapper {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100%;
+        }
+
+        header {
+            width: 100%;
+            padding: 15px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            box-sizing: border-box;
+        }
+
+        .chat-container {
+            display: flex;
+            flex: 1;
+            padding: 20px 5%;
+            gap: 20px;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .user-list {
+            width: 350px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            resize: horizontal;
+            overflow: auto;
+            min-width: 250px;
+            max-width: 500px;
+        }
+
+        .user-list h3 {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--acc-red);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sessions-wrapper {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-right: 5px;
+        }
+
+        .chat-area {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 25px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.02);
+            display: flex;
+            gap: 12px;
+        }
+
+        .input-area input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 20px;
+            color: white;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .input-area input:focus {
+            border-color: var(--acc-red);
+        }
+
+        .user-session {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-session:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .user-session.active {
+            background: rgba(229, 9, 20, 0.1);
+            border-color: var(--acc-red);
+        }
+
+        .msg {
+            padding: 12px 18px;
+            border-radius: 16px;
+            max-width: 70%;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            position: relative;
+        }
+
+        .msg.user {
+            background: rgba(255, 255, 255, 0.08);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .msg.admin {
+            background: var(--acc-red);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 15px rgba(229, 9, 20, 0.3);
+        }
+
+        .msg-meta {
+            font-size: 0.7rem;
+            margin-top: 6px;
+            opacity: 0.6;
+        }
+
+        .nav-btn {
+            padding: 8px 16px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: white;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-muted);
+        }
+
+        .nav-btn.primary {
+            background: var(--acc-red);
+            border-color: var(--acc-red);
+        }
+
+        .nav-btn.primary:hover {
+            background: #ff0f1a;
+            transform: translateY(-2px);
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        /* YENİ EKLENEN: BİLDİRİM ANİMASYONU */
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="admin-notification-area"
+        style="position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px;">
+    </div>
+    <div class="admin-wrapper">
+        <header>
+            <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+                <div style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px;">HDFilmCenneti
+                </div>
+                <span
+                    style="background: var(--acc-red); color: white; font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; font-weight: 900;">ADMIN</span>
+            </a>
+
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <a href="/" class="nav-btn">
+                    <i class="fa-solid fa-house"></i> Ana Sayfa
+                </a>
+                <a href="/admin/movies" class="nav-btn">
+                    <i class="fa-solid fa-film"></i> Film Yönetimi
+                </a>
+                {% if is_admin %}
+                <a href="/admin/analytics" class="nav-btn primary">
+                    <i class="fa-solid fa-chart-line"></i> Analitik Paneli
+                </a>
+                {% endif %}
+            </div>
+        </header>
+
+        <main class="chat-container">
+            <div class="user-list">
+                <h3><i class="fa-solid fa-comments"></i> Sohbetler</h3>
+                <div class="sessions-wrapper" id="userList">
+                    <!-- User sessions will be listed here -->
+                </div>
+            </div>
+
+            <div class="chat-area">
+                <div class="messages" id="messagesBox">
+                    <div style="margin: auto; text-align: center; opacity: 0.5;">
+                        <i class="fa-solid fa-headset" style="font-size: 3rem; margin-bottom: 15px;"></i>
+                        <p>Cevaplamak için soldan bir kullanıcı seçin.</p>
+                    </div>
+                </div>
+                <div class="input-area">
+                    <input type="text" id="adminInput" placeholder="Mesajınızı yazın..." disabled>
+                    <button onclick="sendAdminReply()" id="sendBtn" class="nav-btn primary" style="padding: 0 25px;"
+                        disabled>
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const socket = io();
+        let activeRoom = null;
+        let sessions = [];
+
+        window.addEventListener('DOMContentLoaded', loadSessions);
+
+        async function loadSessions() {
+            try {
+                const res = await fetch('/api/admin/chat/sessions');
+                const data = await res.json();
+                sessions = data.sessions || [];
+                renderSessions();
+            } catch (e) { console.error("Load sessions error", e); }
+        }
+
+        function renderSessions() {
+            const list = document.getElementById('userList');
+            list.innerHTML = '';
+
+            const activeSessions = sessions.filter(s => s.status === 'active');
+            const pastSessions = sessions.filter(s => s.status === 'closed');
+
+            if (activeSessions.length > 0) {
+                const h = document.createElement('div');
+                h.style.cssText = "font-size: 0.7rem; color: #E50914; margin: 10px 0 5px 0; font-weight: 800; letter-spacing: 1px;";
+                h.textContent = "AKTİF SOHBETLER";
+                list.appendChild(h);
+                activeSessions.forEach(s => list.appendChild(createSessionEl(s)));
+            }
+
+            if (pastSessions.length > 0) {
+                const h = document.createElement('div');
+                h.style.cssText = "font-size: 0.7rem; color: #666; margin: 20px 0 5px 0; font-weight: 800; letter-spacing: 1px;";
+                h.textContent = "GEÇMİŞ SOHBETLER";
+                list.appendChild(h);
+                pastSessions.forEach(s => list.appendChild(createSessionEl(s)));
+            }
+        }
+
+        function createSessionEl(s) {
+            const div = document.createElement('div');
+            div.id = 'user-' + s.id;
+            div.className = `user-session ${activeRoom === s.id ? 'active' : ''}`;
+            const username = s.profiles ? s.profiles.username : 'Misafir';
+
+            div.innerHTML = `
+                <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <i class="fa-solid fa-user" style="opacity:0.5"></i>
+                        <div style="display:flex; flex-direction:column;">
+                            <span style="font-size:0.9rem; font-weight:600;">${username}</span>
+                            <span style="font-size:0.65rem; opacity:0.5;">${new Date(s.created_at).toLocaleDateString('tr-TR')}</span>
+                        </div>
+                    </div>
+                    ${s.status === 'active' ? '<i class="fa-solid fa-circle" style="color:#2ecc71; font-size:0.5rem; filter: drop-shadow(0 0 5px #2ecc71)"></i>' : ''}
+                </div>
+            `;
+            div.onclick = () => selectUser(s.id);
+            return div;
+        }
+
+        async function selectUser(sessionId) {
+            activeRoom = sessionId;
+            const session = sessions.find(s => s.id === sessionId);
+            if (!session) return;
+
+            document.querySelectorAll('.user-session').forEach(el => el.classList.remove('active'));
+            const activeEl = document.getElementById('user-' + sessionId);
+            if (activeEl) activeEl.classList.add('active');
+
+            const msgBox = document.getElementById('messagesBox');
+            msgBox.innerHTML = '<div style="margin:auto; opacity:0.5;">Mesajlar yükleniyor...</div>';
+
+            try {
+                const res = await fetch(`/api/admin/chat/history/${sessionId}`);
+                const data = await res.json();
+
+                // Data check to prevent crashes if server returns an error or empty history
+                const history = data.history || [];
+
+                msgBox.innerHTML = `<div style="text-align:center; color:var(--acc-red); font-size:0.75rem; font-weight:700; margin-bottom:20px; text-transform:uppercase; letter-spacing:1px;">— ${session.title} —</div>`;
+
+                if (session.status === 'active') {
+                    const closeBtn = document.createElement('button');
+                    closeBtn.className = 'nav-btn';
+                    closeBtn.style.cssText = "background:rgba(229,9,20,0.1); border-color:rgba(229,9,20,0.3); color:#fff; font-size:0.7rem; margin: 0 auto 20px auto; display:block;";
+                    closeBtn.innerHTML = '<i class="fa-solid fa-lock"></i> Sohbeti Sonlandır';
+                    closeBtn.onclick = (e) => { e.stopPropagation(); endChat(sessionId); };
+                    msgBox.appendChild(closeBtn);
+                }
+
+                history.forEach(msg => {
+                    if (msg.user_message) appendMessage('user', msg.user_message, formatTime(msg.created_at));
+                    if (msg.bot_response) appendMessage('admin', msg.bot_response, formatTime(msg.created_at));
+                });
+
+                const isDisabled = session.status === 'closed';
+                document.getElementById('adminInput').disabled = isDisabled;
+                document.getElementById('sendBtn').disabled = isDisabled;
+                document.getElementById('adminInput').placeholder = isDisabled ? "Bu sohbet sonlandırılmış." : "Mesajınızı yazın...";
+                if (!isDisabled) document.getElementById('adminInput').focus();
+
+            } catch (e) {
+                console.error("Select user error", e);
+                msgBox.innerHTML = '<div style="margin:auto; color:#ff4444; text-align:center;">Mesajlar yüklenirken bir hata oluştu.<br><small>Veritabanı kolonlarını kontrol edin.</small></div>';
+            }
+        }
+
+        async function endChat(sessionId) {
+            if (!confirm('Sohbeti sonlandırmak istediğinize emin misiniz?')) return;
+            try {
+                await fetch('/api/chat/session/close', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: sessionId })
+                });
+                await loadSessions();
+                if (activeRoom === sessionId) {
+                    selectUser(sessionId);
+                }
+            } catch (e) { console.error("End chat error", e); }
+        }
+
+        function formatTime(isoStr) {
+            return new Date(isoStr).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        socket.on('connect', () => {
+            socket.emit('join', { room: 'admin_room' });
+        });
+
+        socket.on('new_admin_message', (data) => {
+            if (activeRoom === data.user_room) {
+                appendMessage('user', data.message, new Date().toLocaleTimeString('tr-TR'));
+            }
+            loadSessions();
+        });
+
+        socket.on('admin_reply_to_user', (data) => {
+            // If another admin replied, we could sync it here if we wanted
+        });
+
+        socket.on('session_closed', async (data) => {
+            await loadSessions();
+            if (activeRoom === data.session_id) {
+                selectUser(data.session_id);
+            }
+        });
+
+        function appendMessage(type, text, ts) {
+            const box = document.getElementById('messagesBox');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `msg ${type}`;
+
+            const textDiv = document.createElement('div');
+            textDiv.textContent = text;
+
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'msg-meta';
+            metaDiv.textContent = ts;
+
+            msgDiv.appendChild(textDiv);
+            msgDiv.appendChild(metaDiv);
+
+            box.appendChild(msgDiv);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function sendAdminReply() {
+            const input = document.getElementById('adminInput');
+            const msg = input.value.trim();
+            if (!msg || !activeRoom) return;
+
+            const ts = new Date().toLocaleTimeString('tr-TR');
+            appendMessage('admin', msg, ts);
+            socket.emit('admin_live_reply', { message: msg, target_room: activeRoom });
+            input.value = '';
+        }
+
+        document.getElementById('adminInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendAdminReply();
+        });
+
+        socket.on('user_typing', (data) => {
+            if (activeRoom === data.room) {
+                if (!document.getElementById('typing-indicator')) {
+                    const el = document.createElement('div');
+                    el.id = 'typing-indicator';
+                    el.style.cssText = "font-size:0.7rem; opacity:0.5; font-style:italic; margin-left:10px;";
+                    el.textContent = 'Kullanıcı yazıyor...';
+                    document.getElementById('messagesBox').appendChild(el);
+                    document.getElementById('messagesBox').scrollTop = document.getElementById('messagesBox').scrollHeight;
+                }
+            }
+        });
+
+        socket.on('user_stop_typing', (data) => {
+            if (activeRoom === data.room) {
+                const el = document.getElementById('typing-indicator');
+                if (el) el.remove();
+            }
+        });
+
+        // --- YENİ EKLENEN: SİSTEM UYARILARINI (LOG) DİNLEME ---
+        socket.on('admin_alert', function (data) {
+            const alertBox = document.createElement('div');
+            alertBox.style.cssText = `
+                background: ${data.type === 'danger' ? '#E50914' : '#333'};
+                color: white;
+                padding: 15px 20px;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+                min-width: 250px;
+                animation: slideIn 0.3s ease-out;
+                border-left: 4px solid #fff;
+            `;
+            alertBox.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="font-size: 0.9rem;"><i class="fa-solid fa-triangle-exclamation"></i> ${data.title}</strong>
+                    <button onclick="this.parentElement.parentElement.remove()" style="background:none;border:none;color:white;cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div style="font-size: 0.8rem; opacity: 0.9;">${data.msg}</div>
+            `;
+
+            document.getElementById('admin-notification-area').appendChild(alertBox);
+
+            // 5 saniye sonra bildirimi otomatik kaybet
+            setTimeout(() => {
+                if (alertBox.parentElement) alertBox.remove();
+            }, 5000);
+        });
+    </script>
+</body>
+
+</html>

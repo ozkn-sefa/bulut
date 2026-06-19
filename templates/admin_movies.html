@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Film Yönetimi - HDFilmCenneti Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <style>
+        :root {
+            --bg-black: #080808;
+            --acc-red: #E50914;
+            --border: rgba(255, 255, 255, 0.1);
+            --text-muted: #999999;
+        }
+
+        body {
+            background: var(--bg-black);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        .admin-layout {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 30px;
+            max-width: 1400px;
+            margin: 40px auto;
+            padding: 0 40px;
+        }
+
+        @media (max-width: 1100px) {
+            .admin-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .preview-sidebar {
+                position: static !important;
+            }
+        }
+
+        header {
+            width: 100%;
+            padding: 15px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            box-sizing: border-box;
+            position: sticky;
+            top: 0;
+        }
+
+        .nav-btn {
+            padding: 8px 16px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: white;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-muted);
+        }
+
+        .nav-btn.primary {
+            background: var(--acc-red);
+            border-color: var(--acc-red);
+        }
+
+        .form-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .form-control {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 18px;
+            color: white;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: all 0.3s;
+            box-sizing: border-box;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--acc-red);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        textarea.form-control {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .preview-sidebar {
+            position: sticky;
+            top: 100px;
+            height: fit-content;
+        }
+
+        .preview-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            margin-bottom: 20px;
+            color: var(--acc-red);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .movie-list-section {
+            margin-top: 60px;
+            padding: 0 40px 60px;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .movie-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .movie-table th,
+        .movie-table td {
+            padding: 15px 20px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .movie-table th {
+            background: rgba(255, 255, 255, 0.05);
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .movie-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .movie-table tr:hover td {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .action-icon {
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.3s;
+            color: var(--text-muted);
+        }
+
+        .action-icon:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .action-icon.delete:hover {
+            background: rgba(229, 9, 20, 0.2);
+            color: var(--acc-red);
+        }
+
+        /* Preview card adjustments */
+        .preview-card-container {
+            width: 250px;
+            margin: 0 auto 30px;
+        }
+
+        .preview-info-container {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .alert {
+            padding: 15px 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            font-weight: 600;
+            display: none;
+        }
+
+        .alert-success {
+            background: rgba(46, 204, 113, 0.2);
+            color: #2ecc71;
+            border: 1px solid rgba(46, 204, 113, 0.3);
+        }
+
+        .alert-danger {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+            border: 1px solid rgba(231, 76, 60, 0.3);
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+            <div style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px;">HDFilmCenneti</div>
+            <span
+                style="background: var(--acc-red); color: white; font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; font-weight: 900;">ADMIN</span>
+        </a>
+
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <a href="/admin" class="nav-btn">
+                <i class="fa-solid fa-headset"></i> Destek Paneli
+            </a>
+            <a href="/admin/analytics" class="nav-btn">
+                <i class="fa-solid fa-chart-line"></i> Analitik
+            </a>
+            <a href="/" class="nav-btn">
+                <i class="fa-solid fa-house"></i> Ana Sayfa
+            </a>
+        </div>
+    </header>
+
+    <main class="admin-layout">
+        <section class="form-section">
+            <h1 id="pageTitle" style="font-size: 2.5rem; font-weight: 900; margin-bottom: 30px; letter-spacing: -1px;">
+                Yeni Film Ekle</h1>
+
+            <div id="alertBox" class="alert"></div>
+
+            <div class="form-card">
+                <form id="addMovieForm">
+                    <input type="hidden" id="movie_id">
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label for="title">Film Adı</label>
+                            <input type="text" id="title" class="form-control" placeholder="Örn: Inception" required>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label for="description">Açıklama / Konu</label>
+                            <textarea id="description" class="form-control"
+                                placeholder="Filmin kısa özeti..."></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="category">Kategori (Virgülle ayırın)</label>
+                            <input type="text" id="category" class="form-control" placeholder="Aksiyon, Bilim Kurgu">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="year">Yıl</label>
+                            <input type="number" id="year" class="form-control" placeholder="2024">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="director">Yönetmen</label>
+                            <input type="text" id="director" class="form-control" placeholder="Christopher Nolan">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="cast">Oyuncular</label>
+                            <input type="text" id="cast" class="form-control"
+                                placeholder="Leonardo DiCaprio, Cillian Murphy">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="imdb_rating">IMDb Puanı</label>
+                            <input type="number" step="0.1" id="imdb_rating" class="form-control" placeholder="8.8">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="quality">Görüntü Kalitesi</label>
+                            <select id="quality" class="form-control">
+                                <option value="4K Ultra HD">4K Ultra HD</option>
+                                <option value="1080p Full HD" selected>1080p Full HD</option>
+                                <option value="720p HD">720p HD</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="duration">Süre (Dakika)</label>
+                            <input type="number" id="duration" class="form-control" placeholder="148">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="image_url">Kapak Resmi URL</label>
+                            <input type="text" id="image_url" class="form-control"
+                                placeholder="https://resim-linki.com/poster.jpg">
+                        </div>
+
+                        <!-- Video Yükleme Yöntemi Seçici -->
+                        <div class="form-group full-width" style="margin-bottom: 20px;">
+                            <label
+                                style="display: block; margin-bottom: 10px; font-weight: 600; color: var(--text-white);">Video
+                                Akış Yöntemi</label>
+                            <div
+                                style="display: flex; gap: 20px; background: rgba(255,255,255,0.02); padding: 10px 15px; border-radius: 8px; border: 1px solid var(--border);">
+                                <label
+                                    style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-white); font-weight: 500;">
+                                    <input type="radio" name="video_method" value="path" checked
+                                        onclick="toggleVideoMethod('path')" style="accent-color: var(--acc-red);">
+                                    R2'den Hazır Yol Belirt
+                                </label>
+                                <label
+                                    style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-white); font-weight: 500;">
+                                    <input type="radio" name="video_method" value="upload"
+                                        onclick="toggleVideoMethod('upload')" style="accent-color: var(--acc-red);">
+                                    Doğrudan Klasör Yükle (R2'ye Gönder)
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Yöntem 1: Yol Belirtme -->
+                        <div class="form-group full-width" id="video-path-group">
+                            <label for="drive_id">Cloudflare R2 Video Dosya Yolu (.m3u8)</label>
+                            <input type="text" id="drive_id" class="form-control"
+                                placeholder="Örn: filmler/inception/index.m3u8">
+                        </div>
+
+                        <!-- Yöntem 2: Doğrudan Klasör Yükleme -->
+                        <div class="form-group full-width" id="video-upload-group" style="display: none;">
+                            <label for="movie_folder">Film Klasörünü Seçin (İçinde .m3u8 ve .ts dosyaları olan
+                                klasör)</label>
+                            <input type="file" id="movie_folder" class="form-control" webkitdirectory directory multiple
+                                style="padding: 10px; background: rgba(255,255,255,0.03); border: 1px dashed var(--border); color: var(--text-muted); cursor: pointer;"
+                                onchange="handleFolderSelect(this)">
+                            <small
+                                style="color: var(--text-muted); display: block; margin-top: 5px; font-size: 0.85rem;"><i
+                                    class="fa-solid fa-circle-info"></i> Seçtiğiniz klasördeki tüm HLS dosyaları sunucu
+                                üzerinden otomatik olarak R2 bucket'ınızın içine yüklenecektir.</small>
+                        </div>
+
+                        <!-- Yükleme İlerleme Paneli (Progress Bar) -->
+                        <div class="form-group full-width" id="upload-progress-container"
+                            style="display: none; background: rgba(229, 9, 20, 0.05); padding: 20px; border-radius: 8px; border: 1px solid rgba(229, 9, 20, 0.2); margin-top: 15px;">
+                            <div
+                                style="display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 600;">
+                                <span id="upload-status" style="color: var(--acc-red);"><i
+                                        class="fa-solid fa-spinner fa-spin"></i> Dosyalar Hazırlanıyor...</span>
+                                <span id="upload-percentage" style="color: var(--text-white);">0%</span>
+                            </div>
+                            <div
+                                style="width: 100%; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin-bottom: 8px;">
+                                <div id="upload-progress-bar"
+                                    style="width: 0%; height: 100%; background: var(--acc-red); box-shadow: 0 0 10px var(--acc-red); transition: width 0.3s ease;">
+                                </div>
+                            </div>
+                            <div
+                                style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted);">
+                                <span id="upload-details">0 / 0 dosya yüklendi</span>
+                                <span id="upload-current-file"
+                                    style="text-align: right; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 30px; display: flex; justify-content: flex-end; gap: 15px;">
+                        <button type="button" id="cancelBtn" class="nav-btn" style="display: none; padding: 15px 30px;"
+                            onclick="resetForm()">
+                            İptal
+                        </button>
+                        <button type="submit" id="submitBtn" class="nav-btn primary"
+                            style="padding: 15px 40px; font-size: 1rem; cursor: pointer;">
+                            <i class="fa-solid fa-plus"></i> Filmi Veritabanına Ekle
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <aside class="preview-sidebar">
+            <div class="preview-title">
+                <i class="fa-solid fa-eye"></i> Canlı Önizleme
+            </div>
+
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">Katalog Görünümü:</p>
+            <div class="preview-card-container">
+                <div class="movie-card" style="transform: none; cursor: default; border-color: var(--border);">
+                    <img id="prev_img" src="https://via.placeholder.com/400x600?text=Kapak+Resmi" class="card-img"
+                        style="aspect-ratio: 2/3;">
+                    <div class="card-overlay">
+                        <h3 id="prev_title" class="card-title">Film Adı</h3>
+                        <div class="card-meta">
+                            <span id="prev_year">2024</span>
+                            <span>•</span>
+                            <span id="prev_quality">1080p</span>
+                            <span>•</span>
+                            <div id="prev_category" class="card-category">Kategori</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">Detay Bilgileri:</p>
+            <div class="preview-info-container">
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                    <div
+                        style="background: rgba(245, 197, 24, 0.15); color: #f5c518; padding: 4px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 800; border: 1px solid rgba(245, 197, 24, 0.3);">
+                        IMDb <span id="prev_imdb">8.8</span>
+                    </div>
+                    <div
+                        style="background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 700;">
+                        <i class="fa-regular fa-clock"></i> <span id="prev_duration">148</span> dk
+                    </div>
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 5px;">Yönetmen:</div>
+                <div id="prev_director" style="font-size: 0.95rem; font-weight: 700; margin-bottom: 15px;">-</div>
+
+                <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 5px;">Oyuncular:</div>
+                <div id="prev_cast" style="font-size: 0.9rem; line-height: 1.4;">-</div>
+            </div>
+        </aside>
+    </main>
+
+    <script id="movies-data" type="application/json">
+        {{ movies | tojson | safe }}
+    </script>
+
+    <script>
+        // Tablodaki filmleri JS tarafında tutalım (IDE ve Quote hatalarını önlemek için)
+        const allMovies = {};
+        try {
+            const moviesList = JSON.parse(document.getElementById('movies-data').textContent);
+            moviesList.forEach(m => {
+                allMovies[m.id] = m;
+            });
+        } catch (e) {
+            console.error("Film verileri yüklenirken hata oluştu:", e);
+        }
+    </script>
+
+    <section class="movie-list-section">
+        <h2 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 25px;">Kayıtlı Filmler ({{ movies|length }})</h2>
+        <table class="movie-table">
+            <thead>
+                <tr>
+                    <th>Görsel</th>
+                    <th>Film Bilgisi</th>
+                    <th>Tür</th>
+                    <th>Puan</th>
+                    <th>İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for movie in movies %}
+                <tr id="movie-row-{{ movie.id }}">
+                    <td style="width: 80px;">
+                        <img src="{{ movie.image_url or 'https://via.placeholder.com/100x150' }}"
+                            style="width: 60px; height: 90px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border);">
+                    </td>
+                    <td>
+                        <div style="font-weight: 800; font-size: 1.1rem; margin-bottom: 4px;">{{ movie.title }}</div>
+                        <div style="font-size: 0.85rem; color: var(--text-muted);">{{ movie.year }} • {{ movie.director
+                            }}</div>
+                    </td>
+                    <td>
+                        <span
+                            style="font-size: 0.9rem; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 6px;">{{
+                            movie.category }}</span>
+                    </td>
+                    <td>
+                        <div style="color: #f5c518; font-weight: 800;">★ {{ movie.imdb_rating }}</div>
+                    </td>
+                    <td style="width: 120px;">
+                        <div style="display: flex; gap: 10px;">
+                            <a href="/watch/{{ movie.id }}" class="action-icon" title="Görüntüle"><i
+                                    class="fa-solid fa-external-link"></i></a>
+                            <i class="fa-solid fa-pen-to-square action-icon" title="Düzenle"
+                                onclick="editMovie(allMovies['{{ movie.id }}'])"></i>
+                            <i class="fa-solid fa-trash-can action-icon delete" title="Sil"
+                                onclick="deleteMovie('{{ movie.id }}')"></i>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <script>
+        const form = document.getElementById('addMovieForm');
+        const inputs = form.querySelectorAll('input, textarea, select');
+        const alertBox = document.getElementById('alertBox');
+        let editMode = false;
+
+        // R2 Folder Upload State Variables
+        let activeVideoMethod = 'path';
+        let selectedFolderFiles = [];
+        let detectedFolderR2Path = '';
+
+        function toggleVideoMethod(method) {
+            activeVideoMethod = method;
+            const pathGroup = document.getElementById('video-path-group');
+            const uploadGroup = document.getElementById('video-upload-group');
+            const driveIdInput = document.getElementById('drive_id');
+            const folderInput = document.getElementById('movie_folder');
+
+            if (method === 'path') {
+                pathGroup.style.display = 'block';
+                uploadGroup.style.display = 'none';
+                driveIdInput.setAttribute('required', 'required');
+                folderInput.removeAttribute('required');
+            } else {
+                pathGroup.style.display = 'none';
+                uploadGroup.style.display = 'block';
+                driveIdInput.removeAttribute('required');
+                folderInput.setAttribute('required', 'required');
+            }
+        }
+
+        function handleFolderSelect(input) {
+            const files = Array.from(input.files);
+            if (files.length === 0) return;
+
+            selectedFolderFiles = files;
+
+            // Find the folder name.
+            // When folder is uploaded, file.webkitRelativePath looks like: "inception/index.m3u8"
+            const firstFile = files[0];
+            const relativePath = firstFile.webkitRelativePath || '';
+            const pathParts = relativePath.split('/');
+
+            if (pathParts.length > 1) {
+                const folderName = pathParts[0];
+
+                // Smart auto-fills:
+                // 1. Auto fill Title if empty
+                const titleInput = document.getElementById('title');
+                if (!titleInput.value) {
+                    titleInput.value = folderName.charAt(0).toUpperCase() + folderName.slice(1);
+                }
+
+                // 2. Locate m3u8 file
+                const m3u8File = files.find(f => f.name.endsWith('.m3u8'));
+                if (m3u8File) {
+                    const m3u8RelativePath = m3u8File.webkitRelativePath;
+                    detectedFolderR2Path = `filmler/${m3u8RelativePath}`;
+                    // Update preview & path value
+                    document.getElementById('drive_id').value = detectedFolderR2Path;
+                } else {
+                    detectedFolderR2Path = `filmler/${folderName}/index.m3u8`;
+                    document.getElementById('drive_id').value = detectedFolderR2Path;
+                }
+
+                updatePreview();
+            }
+        }
+
+        async function uploadFilesQueue(files) {
+            const progressContainer = document.getElementById('upload-progress-container');
+            const progressBar = document.getElementById('upload-progress-bar');
+            const percentageText = document.getElementById('upload-percentage');
+            const statusText = document.getElementById('upload-status');
+            const detailsText = document.getElementById('upload-details');
+            const currentFileText = document.getElementById('upload-current-file');
+
+            progressContainer.style.display = 'block';
+
+            const totalFiles = files.length;
+            let uploadedCount = 0;
+
+            statusText.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Dosyalar Buluta Gönderiliyor...';
+
+            // Queue concurrency execution - Sequential upload is 100% robust and keeps UI hyper responsive
+            for (let i = 0; i < totalFiles; i++) {
+                const file = files[i];
+                const relativePath = file.webkitRelativePath || file.name;
+                const r2Path = `filmler/${relativePath}`;
+
+                currentFileText.innerText = relativePath;
+
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('r2_path', r2Path);
+
+                let success = false;
+                let attempts = 0;
+                const maxAttempts = 3;
+
+                while (!success && attempts < maxAttempts) {
+                    try {
+                        const response = await fetch('/api/admin/upload-r2-file', {
+                            method: 'POST',
+                            body: formData
+                        });
+
+                        const res = await response.json();
+                        if (response.ok && res.status === 'success') {
+                            success = true;
+                        } else {
+                            attempts++;
+                            console.warn(`Retry attempt ${attempts} for ${relativePath}: ${res.error}`);
+                            await new Promise(resolve => setTimeout(resolve, 1000));
+                        }
+                    } catch (err) {
+                        attempts++;
+                        console.warn(`Retry attempt ${attempts} for ${relativePath}: ${err}`);
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                    }
+                }
+
+                if (!success) {
+                    throw new Error(`${relativePath} dosyası yüklenemedi. R2 bağlantısını kontrol edin.`);
+                }
+
+                uploadedCount++;
+                const percentage = Math.round((uploadedCount / totalFiles) * 100);
+
+                progressBar.style.width = `${percentage}%`;
+                percentageText.innerText = `${percentage}%`;
+                detailsText.innerText = `${uploadedCount} / ${totalFiles} dosya yüklendi`;
+            }
+
+            statusText.innerHTML = '<i class="fa-solid fa-circle-check"></i> Yükleme Başarıyla Tamamlandı!';
+            currentFileText.innerText = '-';
+        }
+
+        // Live Preview Logic
+        inputs.forEach(input => {
+            input.addEventListener('input', () => {
+                updatePreview();
+            });
+        });
+
+        function updatePreview() {
+            document.getElementById('prev_title').innerText = document.getElementById('title').value || 'Film Adı';
+            document.getElementById('prev_year').innerText = document.getElementById('year').value || '2024';
+            document.getElementById('prev_quality').innerText = document.getElementById('quality').value;
+            document.getElementById('prev_category').innerText = document.getElementById('category').value || 'Kategori';
+            document.getElementById('prev_imdb').innerText = document.getElementById('imdb_rating').value || '8.8';
+            document.getElementById('prev_duration').innerText = document.getElementById('duration').value || '148';
+            document.getElementById('prev_director').innerText = document.getElementById('director').value || '-';
+            document.getElementById('prev_cast').innerText = document.getElementById('cast').value || '-';
+            document.getElementById('prev_img').src = document.getElementById('image_url').value || 'https://via.placeholder.com/400x600?text=Kapak+Resmi';
+        }
+
+        function editMovie(movie) {
+            editMode = true;
+            document.getElementById('pageTitle').innerText = 'Filmi Düzenle';
+            document.getElementById('submitBtn').innerHTML = '<i class="fa-solid fa-save"></i> Değişiklikleri Kaydet';
+            document.getElementById('cancelBtn').style.display = 'block';
+
+            document.getElementById('movie_id').value = movie.id;
+            document.getElementById('title').value = movie.title || '';
+            document.getElementById('description').value = movie.description || '';
+            document.getElementById('category').value = movie.category || '';
+            document.getElementById('year').value = movie.year || '';
+            document.getElementById('director').value = movie.director || '';
+            document.getElementById('cast').value = movie.cast || '';
+            document.getElementById('imdb_rating').value = movie.imdb_rating || '';
+            document.getElementById('quality').value = movie.quality || '1080p Full HD';
+            document.getElementById('duration').value = movie.duration || '';
+            document.getElementById('image_url').value = movie.image_url || '';
+            document.getElementById('drive_id').value = movie.drive_id || '';
+
+            // Switch back to path mode during edits
+            toggleVideoMethod('path');
+            const radioPath = document.querySelector('input[name="video_method"][value="path"]');
+            if (radioPath) radioPath.checked = true;
+
+            updatePreview();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetForm() {
+            editMode = false;
+            document.getElementById('pageTitle').innerText = 'Yeni Film Ekle';
+            document.getElementById('submitBtn').innerHTML = '<i class="fa-solid fa-plus"></i> Filmi Veritabanına Ekle';
+            document.getElementById('submitBtn').disabled = false;
+            document.getElementById('cancelBtn').style.display = 'none';
+            form.reset();
+            document.getElementById('movie_id').value = '';
+
+            // Reset upload queue visual and variables
+            selectedFolderFiles = [];
+            detectedFolderR2Path = '';
+            document.getElementById('upload-progress-container').style.display = 'none';
+            document.getElementById('upload-progress-bar').style.width = '0%';
+            document.getElementById('upload-percentage').innerText = '0%';
+
+            toggleVideoMethod('path');
+            const radioPath = document.querySelector('input[name="video_method"][value="path"]');
+            if (radioPath) radioPath.checked = true;
+
+            updatePreview();
+        }
+
+        // Form Submit
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const submitBtn = document.getElementById('submitBtn');
+            const driveIdInput = document.getElementById('drive_id');
+
+            if (activeVideoMethod === 'upload' && selectedFolderFiles.length === 0) {
+                showAlert('Lütfen yüklenecek film klasörünü seçin!', 'danger');
+                return;
+            }
+
+            // 1. Process queue upload if Direct Folder method is selected
+            if (activeVideoMethod === 'upload') {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Dosyalar Yükleniyor...';
+
+                try {
+                    await uploadFilesQueue(selectedFolderFiles);
+                    // R2 path is set after successful upload
+                    driveIdInput.value = detectedFolderR2Path;
+                } catch (uploadErr) {
+                    console.error("Folder upload error:", uploadErr);
+                    showAlert('Dosya yükleme hatası: ' + uploadErr.message, 'danger');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = editMode ? '<i class="fa-solid fa-save"></i> Değişiklikleri Kaydet' : '<i class="fa-solid fa-plus"></i> Filmi Veritabanına Ekle';
+                    return;
+                }
+            }
+
+            const movieData = {
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                category: document.getElementById('category').value,
+                cast: document.getElementById('cast').value,
+                director: document.getElementById('director').value,
+                year: document.getElementById('year').value,
+                quality: document.getElementById('quality').value,
+                duration: document.getElementById('duration').value,
+                imdb_rating: document.getElementById('imdb_rating').value,
+                image_url: document.getElementById('image_url').value,
+                drive_id: driveIdInput.value
+            };
+
+            const url = editMode
+                ? `/api/admin/movies/update/${document.getElementById('movie_id').value}`
+                : '/api/admin/movies/add';
+
+            try {
+                submitBtn.disabled = true;
+                if (activeVideoMethod !== 'upload') {
+                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Kaydediliyor...';
+                } else {
+                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Veritabanına Kaydediliyor...';
+                }
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(movieData)
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    showAlert(editMode ? 'Film başarıyla güncellendi!' : 'Film başarıyla eklendi ve tüm dosyalar R2 bulutuna yüklendi!', 'success');
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    showAlert('Hata: ' + result.error, 'danger');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = editMode ? '<i class="fa-solid fa-save"></i> Değişiklikleri Kaydet' : '<i class="fa-solid fa-plus"></i> Filmi Veritabanına Ekle';
+                }
+            } catch (err) {
+                showAlert('Bağlantı hatası oluştu.', 'danger');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = editMode ? '<i class="fa-solid fa-save"></i> Değişiklikleri Kaydet' : '<i class="fa-solid fa-plus"></i> Filmi Veritabanına Ekle';
+            }
+        });
+
+        async function deleteMovie(id) {
+            const movie = allMovies[id];
+            const title = movie ? movie.title : 'bu film';
+            if (!confirm(`"${title}" filmini silmek istediğinize emin misiniz?`)) return;
+
+            try {
+                const response = await fetch(`/api/admin/movies/delete/${id}`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    document.getElementById(`movie-row-${id}`).remove();
+                    showAlert('Film başarıyla silindi.', 'success');
+                } else {
+                    showAlert('Silme işlemi başarısız: ' + result.error, 'danger');
+                }
+            } catch (err) {
+                showAlert('Bağlantı hatası oluştu.', 'danger');
+            }
+        }
+
+        function showAlert(msg, type) {
+            alertBox.innerText = msg;
+            alertBox.className = `alert alert-${type}`;
+            alertBox.style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            if (type === 'success') {
+                setTimeout(() => { alertBox.style.display = 'none'; }, 5000);
+            }
+        }
+    </script>
+</body>
+
+</html>

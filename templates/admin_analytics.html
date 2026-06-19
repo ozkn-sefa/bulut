@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Analitik - HDFilmCenneti</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-black: #080808;
+            --acc-red: #E50914;
+            --border: rgba(255, 255, 255, 0.1);
+            --text-muted: #999999;
+        }
+
+        body {
+            background: var(--bg-black);
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: block !important;
+        }
+
+        header {
+            width: 100%;
+            padding: 15px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-sizing: border-box;
+        }
+
+        .container {
+            padding: 40px 5%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-top: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 25px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            transition: transform 0.3s, border-color 0.3s;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card:hover {
+            border-color: rgba(229, 9, 20, 0.3);
+            transform: translateY(-5px);
+        }
+
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .full {
+            grid-column: 1 / -1;
+            min-height: auto;
+        }
+
+        .nav-btn {
+            padding: 10px 20px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: white;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-muted);
+        }
+
+        .nav-btn.primary {
+            background: var(--acc-red);
+            border-color: var(--acc-red);
+        }
+
+        .nav-btn.primary:hover {
+            background: #ff0f1a;
+            box-shadow: 0 4px 15px rgba(229, 9, 20, 0.4);
+        }
+
+        .stat-value {
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: var(--acc-red);
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 5px;
+        }
+
+        @media (max-width: 1000px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+            <div style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px;">HDFilmCenneti</div>
+            <span
+                style="background: var(--acc-red); color: white; font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; font-weight: 900;">ANALYTICS</span>
+        </a>
+
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <a href="/admin/movies" class="nav-btn">
+                <i class="fa-solid fa-film"></i> Film Yönetimi
+            </a>
+            <a href="/admin" class="nav-btn">
+                <i class="fa-solid fa-chevron-left"></i> Geri Dön
+            </a>
+            <button id="refreshBtn" class="nav-btn primary">
+                <i class="fa-solid fa-rotate"></i> Verileri Yenile
+            </button>
+        </div>
+    </header>
+
+    <main class="container">
+        <div style="margin-bottom: 40px;">
+            <h1 style="font-size: 2.5rem; font-weight: 900; margin: 0; letter-spacing: -1px;">Sistem Analitiği</h1>
+            <p style="color: var(--text-muted); margin-top: 10px;">Gerçek zamanlı kullanıcı etkileşimi ve içerik
+                performansı verileri.</p>
+        </div>
+
+        <div class="grid">
+            <div class="card full">
+                <h3><i class="fa-solid fa-users"></i> Aktif Kullanıcılar (Son 60 Dakika)</h3>
+                <div style="display: flex; align-items: flex-end; gap: 40px;">
+                    <div>
+                        <div class="stat-value" id="activeUsersCount">0</div>
+                        <div class="stat-label">Anlık İzleyici</div>
+                    </div>
+                    <div style="flex: 1; height: 100px;">
+                        <canvas id="activeUsersSparkline"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3><i class="fa-solid fa-heart"></i> En Çok Beğenilen Filmler</h3>
+                <div style="height: 300px;">
+                    <canvas id="topLikedChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3><i class="fa-solid fa-clapperboard"></i> Popüler Türler</h3>
+                <div style="height: 300px;">
+                    <canvas id="topGenresChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        async function fetchTopLiked() {
+            const res = await fetch('/api/admin/analytics/top-liked');
+            return res.ok ? res.json() : null;
+        }
+
+        async function fetchTopGenres() {
+            const res = await fetch('/api/admin/analytics/top-genres');
+            return res.ok ? res.json() : null;
+        }
+
+        async function fetchActiveUsers() {
+            const res = await fetch('/api/admin/analytics/active-users');
+            return res.ok ? res.json() : null;
+        }
+
+        let topLikedChart, topGenresChart, sparkChart;
+
+        async function renderAll() {
+            const btn = document.getElementById('refreshBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Yenileniyor...';
+
+            // Top liked
+            const liked = await fetchTopLiked();
+            if (liked && liked.top_liked) {
+                const labels = liked.top_liked.map(x => x.title || x.movie_id);
+                const data = liked.top_liked.map(x => x.likes || 0);
+                const ctx = document.getElementById('topLikedChart').getContext('2d');
+                if (topLikedChart) topLikedChart.destroy();
+                topLikedChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Beğeni Sayısı',
+                            data,
+                            backgroundColor: '#E50914',
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+
+            // Top genres
+            const genres = await fetchTopGenres();
+            if (genres && genres.top_genres) {
+                const labels = genres.top_genres.map(x => x.genre);
+                const data = genres.top_genres.map(x => x.count);
+                const ctx2 = document.getElementById('topGenresChart').getContext('2d');
+                if (topGenresChart) topGenresChart.destroy();
+                topGenresChart = new Chart(ctx2, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data,
+                            backgroundColor: ['#E50914', '#546E7A', '#F4511E', '#7CB342', '#FB8C00', '#039BE5'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'right', labels: { color: '#999', usePointStyle: true } } }
+                    }
+                });
+            }
+
+            // Active users
+            const act = await fetchActiveUsers();
+            if (act && typeof act.active_users_last_60m !== 'undefined') {
+                document.getElementById('activeUsersCount').innerText = act.active_users_last_60m;
+                const ctx3 = document.getElementById('activeUsersSparkline').getContext('2d');
+                const labels = new Array(12).fill('').map((_, i) => i);
+                const data = new Array(12).fill(act.active_users_last_60m);
+                if (sparkChart) sparkChart.destroy();
+                sparkChart = new Chart(ctx3, {
+                    type: 'line',
+                    data: { labels, datasets: [{ data, borderColor: '#E50914', backgroundColor: 'rgba(229,9,20,0.1)', fill: true, tension: 0.4, pointRadius: 0 }] },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { x: { display: false }, y: { display: false } }
+                    }
+                });
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Verileri Yenile';
+        }
+
+        document.getElementById('refreshBtn').addEventListener('click', renderAll);
+        renderAll();
+    </script>
+</body>
+
+</html>

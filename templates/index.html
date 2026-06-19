@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Katalog - HDFilmCenneti</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        :root {
+            --bg-black: #080808;
+            --acc-red: #E50914;
+            --border: rgba(255, 255, 255, 0.1);
+            --text-muted: #999999;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                padding: 15px 5% !important;
+                gap: 15px;
+            }
+
+            .header-search {
+                order: 3;
+                margin: 0 !important;
+                width: 100%;
+            }
+
+            .header-user {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .catalog-header h2 {
+                font-size: 2rem !important;
+            }
+
+            .catalog-grid {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
+                gap: 15px !important;
+            }
+
+            .movie-card .card-title {
+                font-size: 0.9rem !important;
+            }
+
+            .movie-card .card-meta {
+                font-size: 0.7rem !important;
+                gap: 5px !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header
+        style="width: 100%; padding: 20px 5%; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 1000;">
+        <a href="/" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+            <div style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px;">HDFilmCenneti</div>
+        </a>
+
+        <!-- Global Search & Filter -->
+        <div class="header-search"
+            style="display: flex; gap: 15px; align-items: center; flex: 1; justify-content: center; max-width: 600px; margin: 0 40px;">
+            <form action="/" method="GET" style="position: relative; width: 100%;">
+                <input type="text" name="q" value="{{ current_query }}" placeholder="Hızlı ara..." class="form-control"
+                    style="border-radius: 30px; padding-left: 45px; height: 40px; background: rgba(255,255,255,0.05); font-size: 0.9rem;">
+                <span
+                    style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); opacity: 0.5;">🔍</span>
+                {% if current_category %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
+            </form>
+
+            <div class="category-dropdown-wrapper" id="category-dropdown-wrapper">
+                {% set category_icons = {
+                'Aksiyon': 'fa-fire',
+                'Macera': 'fa-compass',
+                'Animasyon': 'fa-clapperboard',
+                'Komedi': 'fa-face-smile',
+                'Suç': 'fa-handcuffs',
+                'Belgesel': 'fa-video',
+                'Dram': 'fa-masks-theater',
+                'Aile': 'fa-users',
+                'Fantastik': 'fa-wand-magic-sparkles',
+                'Tarih': 'fa-scroll',
+                'Korku': 'fa-ghost',
+                'Müzik': 'fa-music',
+                'Gizem': 'fa-magnifying-glass',
+                'Romantik': 'fa-heart',
+                'Bilim Kurgu': 'fa-rocket',
+                'Bilim-Kurgu': 'fa-rocket',
+                'Gerilim': 'fa-bolt',
+                'Savaş': 'fa-person-military-pointing',
+                'Vahşi Batı': 'fa-hat-cowboy',
+                'Western': 'fa-hat-cowboy'
+                } %}
+
+                {% set active_categories = current_category.split(',') if current_category else [] %}
+
+                <button class="dropdown-trigger" id="dropdown-trigger">
+                    <span>
+                        {% if active_categories %}
+                        {{ active_categories|length }} Tür Seçili
+                        {% else %}
+                        Tüm Türler
+                        {% endif %}
+                    </span>
+                    <i class="fa-solid fa-chevron-down"></i>
+                </button>
+
+                <div class="dropdown-menu">
+                    <div class="dropdown-header">FİLTRELE</div>
+                    <div class="dropdown-list">
+                        {% for cat in categories %}
+                        <div class="dropdown-item {% if cat in active_categories %}selected{% endif %}"
+                            data-category="{{ cat }}">
+                            <div class="custom-checkbox"></div>
+                            <i class="fa-solid {{ category_icons.get(cat, 'fa-tag') }}"></i>
+                            <span>{{ cat }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="dropdown-footer">
+                        <button class="btn-filter" id="btn-apply-filter">Filtrele</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="header-user" style="display: flex; align-items: center; gap: 15px;">
+            <a href="{{ url_for('profile') }}"
+                style="text-decoration: none; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.05); padding: 5px 15px; border-radius: 20px; border: 1px solid var(--border); transition: all 0.3s; cursor: pointer;"
+                onmouseover="this.style.background='rgba(255,255,255,0.1)'"
+                onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                {% if session.get('avatar_url') %}
+                <img src="{{ session.get('avatar_url') }}"
+                    style="width: 25px; height: 25px; border-radius: 50%; object-fit: cover; border: 1px solid var(--acc-red);">
+                {% else %}
+                <div
+                    style="width: 25px; height: 25px; border-radius: 50%; background: var(--acc-red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 0.7rem; color: #fff;">
+                    {{ session.get('user_name')[0] | upper if session.get('user_name') else 'U' }}</div>
+                {% endif %}
+                <span style="font-weight: 700; font-size: 0.85rem; color: #fff;">{{ session.get('user_name') }}</span>
+            </a>
+            {% if session.get('is_admin') %}
+            <a href="{{ url_for('admin_panel') }}" title="Admin Dashboard"
+                style="text-decoration:none; display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:12px; background:rgba(229,9,20,0.12); color:#fff; border:1px solid rgba(229,9,20,0.2);">
+                <i class="fa-solid fa-shield-halved" style="color:#E50914"></i>
+                <span style="font-weight:700; font-size:0.85rem;">Dashboard</span>
+            </a>
+            {% endif %}
+            <a href="{{ url_for('logout') }}" title="Çıkış Yap"
+                style="color: var(--text-muted); text-decoration: none; font-size: 1.1rem; transition: color 0.3s; display: flex; align-items: center; justify-content: center; width: 35px; height: 35px; border-radius: 50%; background: rgba(255,255,255,0.05); border: 1px solid var(--border);"
+                onmouseover="this.style.color='#E50914'; this.style.borderColor='#E50914'"
+                onmouseout="this.style.color='var(--text-muted)'; this.style.borderColor='var(--border)'">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </a>
+        </div>
+    </header>
+
+    <main class="main-content" style="max-width: 1400px; padding-top: 40px;">
+        <section class="catalog-section">
+            <div class="catalog-header" style="margin-bottom: 40px;">
+                <h2 style="font-size: 3rem; font-weight: 900; letter-spacing: -2px; margin: 0;">Keşfet</h2>
+            </div>
+
+            <div class="catalog-grid">
+                {% if movies %}
+                {% for movie in movies %}
+                <a href="{{ url_for('watch', movie_id=movie.id) }}" class="movie-card">
+                    <img src="{{ movie.image_url or 'https://via.placeholder.com/400x600?text=No+Poster' }}"
+                        class="card-img" alt="{{ movie.title }}">
+                    <div class="card-overlay">
+                        <h3 class="card-title">{{ movie.title }}</h3>
+                        <div class="card-meta">
+                            <span>{{ movie.year }}</span>
+                            <span>•</span>
+                            <span>{{ movie.quality }}</span>
+                            <span>•</span>
+                            <div class="card-category">{{ movie.category }}</div>
+                        </div>
+                    </div>
+                </a>
+                {% endfor %}
+                {% else %}
+                <div style="grid-column: 1/-1; text-align: center; padding: 100px 0; color: var(--text-muted);">
+                    <div style="font-size: 3rem; margin-bottom: 20px;">🎬</div>
+                    <p style="font-size: 1.2rem; font-weight: 600;">Film bulunamadı.</p>
+                    {% if current_query or current_category %}
+                    <a href="/"
+                        style="color: var(--acc-red); text-decoration: none; margin-top: 10px; display: inline-block;">Tüm
+                        filmlere dön</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+
+
+    <script>
+        const wrapper = document.getElementById('category-dropdown-wrapper');
+        const trigger = document.getElementById('dropdown-trigger');
+        const applyBtn = document.getElementById('btn-apply-filter');
+        const items = document.querySelectorAll('.dropdown-item');
+
+        // Toggle dropdown
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            wrapper.classList.toggle('active');
+        });
+
+        // Toggle selection
+        items.forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                item.classList.toggle('selected');
+            });
+        });
+
+        // Apply filters
+        applyBtn.addEventListener('click', () => {
+            const selected = Array.from(document.querySelectorAll('.dropdown-item.selected'))
+                .map(item => item.dataset.category);
+
+            const url = new URL(window.location.href);
+            if (selected.length > 0) {
+                url.searchParams.set('category', selected.join(','));
+            } else {
+                url.searchParams.delete('category');
+            }
+            window.location.href = url.toString();
+        });
+
+        // Close when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!wrapper.contains(e.target)) {
+                wrapper.classList.remove('active');
+            }
+        });
+    </script>
+
+    <!-- CHATBOT WIDGET -->
+    <div id="chat-widget">
+        <div id="chat-btn" onclick="toggleChat()">💬</div>
+        <div id="chat-window">
+            <div class="chat-header">
+                HDFilmCenneti Asistan
+                <div style="display:flex; gap: 10px; align-items:center;">
+                    <button id="end-chat-btn" onclick="endChat()"
+                        style="display:none; background:#E50914; border:none; color:white; font-size:0.7rem; padding:3px 8px; border-radius:4px; cursor:pointer;">Sonlandır</button>
+                    <button onclick="toggleChat()"
+                        style="background: none; border: none; color: white; cursor: pointer; font-size: 1.2rem;">&times;</button>
+                </div>
+            </div>
+            <div class="chat-body" id="chat-messages">
+                <div class="message bot-message">Merhaba! Ben HDFilmCenneti Asistan. Film aramak veya teknik destek
+                    almak için
+                    bana yazabilirsin.</div>
+            </div>
+            <div class="chat-footer">
+                <input type="text" id="chat-input" placeholder="Bir soru sorun..." onkeypress="handleKeyPress(event)">
+                <button onclick="sendMessage()">Gönder</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const movieId = null;
+        let isLiveChat = false;
+        let socket = null;
+        let currentSessionId = null;
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const res = await fetch('/api/chat/session');
+                const data = await res.json();
+                if (data.session) {
+                    initLiveChat(data.session.id);
+                    renderHistory(data.history);
+                }
+            } catch (e) { console.log("Session check error", e); }
+        });
+
+        function renderHistory(history) {
+            const chatMessages = document.getElementById('chat-messages');
+            chatMessages.innerHTML = ''; // Temizle
+
+            history.forEach(msg => {
+                if (msg.user_message) {
+                    const msgDiv = document.createElement('div');
+                    msgDiv.className = 'message user-message';
+                    msgDiv.textContent = msg.user_message;
+                    chatMessages.appendChild(msgDiv);
+                }
+                if (msg.bot_response) {
+                    const isFromAdmin = msg.sender_type === 'admin';
+                    const isFromBot = msg.sender_type === 'bot';
+
+                    const msgDiv = document.createElement('div');
+                    msgDiv.className = 'message bot-message';
+                    if (isFromAdmin || isFromBot) {
+                        msgDiv.style.background = '#E50914';
+                        msgDiv.style.color = 'white';
+                        msgDiv.style.border = '1px solid #ff4444';
+                    }
+
+                    if (isFromAdmin) {
+                        const b = document.createElement('b');
+                        b.textContent = 'Temsilci: ';
+                        msgDiv.appendChild(b);
+                    } else if (isFromBot) {
+                        const b = document.createElement('b');
+                        b.textContent = 'Bot: ';
+                        msgDiv.appendChild(b);
+                    }
+
+                    const textNode = document.createTextNode(msg.bot_response);
+                    msgDiv.appendChild(textNode);
+                    chatMessages.appendChild(msgDiv);
+                }
+            });
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function initLiveChat(sessionId) {
+            currentSessionId = sessionId;
+            isLiveChat = true;
+            if (!socket) socket = io();
+            socket.emit('join', { room: sessionId });
+
+            socket.on('admin_reply_to_user', (adminData) => {
+                const chatMessages = document.getElementById('chat-messages');
+                const msgDiv = document.createElement('div');
+                msgDiv.className = 'message bot-message';
+                msgDiv.style.background = '#E50914';
+                msgDiv.style.color = 'white';
+                msgDiv.style.border = '1px solid #ff4444';
+
+                const b = document.createElement('b');
+                b.textContent = 'Temsilci: ';
+                msgDiv.appendChild(b);
+
+                const textNode = document.createTextNode(adminData.reply);
+                msgDiv.appendChild(textNode);
+
+                chatMessages.appendChild(msgDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            });
+
+            socket.on('session_closed', () => {
+                isLiveChat = false;
+                const chatMessages = document.getElementById('chat-messages');
+                chatMessages.innerHTML += `<div class="message bot-message" style="background: #333; color: #aaa; text-align:center;">— Sohbet Sonlandırıldı —</div>`;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                document.getElementById('chat-input').disabled = true;
+                document.getElementById('end-chat-btn').style.display = 'none';
+
+                if (socket) {
+                    socket.disconnect();
+                    socket = null;
+                }
+
+                setTimeout(() => {
+                    chatMessages.innerHTML = `<div class="message bot-message">Merhaba! Ben HDFilmCenneti Asistan. Film aramak veya teknik destek almak için bana yazabilirsin.</div>`;
+                    const inputEl = document.getElementById('chat-input');
+                    inputEl.disabled = false;
+                    inputEl.value = '';
+                    currentSessionId = null;
+                }, 2500);
+            });
+
+            document.getElementById('end-chat-btn').style.display = 'block';
+        }
+
+        async function endChat() {
+            if (!currentSessionId) return;
+            if (!confirm('Sohbeti sonlandırmak istediğinize emin misiniz?')) return;
+
+            try {
+                await fetch('/api/chat/session/close', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: currentSessionId })
+                });
+            } catch (e) { console.error("Error closing session", e); }
+        }
+
+        function toggleChat() {
+            const win = document.getElementById('chat-window');
+            win.style.display = win.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+
+        async function sendMessage() {
+            const inputField = document.getElementById('chat-input');
+            const chatMessages = document.getElementById('chat-messages');
+            const messageText = inputField.value.trim();
+            if (!messageText) return;
+
+            // 1. Kullanıcı Mesajını Ekrana Bas
+            const userTs = new Date().toLocaleTimeString('tr-TR');
+            const uMsgDiv = document.createElement('div');
+            uMsgDiv.className = 'message user-message';
+            uMsgDiv.textContent = messageText;
+
+            const tsDiv = document.createElement('div');
+            tsDiv.style.cssText = 'font-size:0.75rem;color:#999;margin-top:6px;';
+            tsDiv.textContent = userTs;
+            uMsgDiv.appendChild(tsDiv);
+
+            chatMessages.appendChild(uMsgDiv);
+            inputField.value = '';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Eğer canlı destek aktifse Socket.io üzerinden gönder
+            if (isLiveChat) {
+                socket.emit('user_live_message', { message: messageText, room: currentSessionId });
+                try { socket.emit('stop_typing', { room: currentSessionId }); } catch (e) { }
+                return;
+            }
+
+            // 2. Bot Düşünüyor Animasyonu
+            const typingId = 'typing-' + Date.now();
+            const typingDiv = document.createElement('div');
+            typingDiv.id = typingId;
+            typingDiv.className = 'message bot-message';
+            typingDiv.style.opacity = '0.6';
+            typingDiv.textContent = 'Düşünüyor...';
+            chatMessages.appendChild(typingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: messageText,
+                        movie_id: (typeof movieId !== 'undefined' ? movieId : null)
+                    })
+                });
+
+                const data = await response.json();
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+
+                // Canlı destek tetiklendiyse
+                if (data.action === 'start_live_chat') {
+                    const sessRes = await fetch('/api/chat/session/start', { method: 'POST' });
+                    const sessData = await sessRes.json();
+                    if (sessData.session) {
+                        initLiveChat(sessData.session.id);
+                    }
+                }
+
+                // 3. Botun Metin Yanıtını Hazırla
+                const botMsgDiv = document.createElement('div');
+                botMsgDiv.className = 'message bot-message';
+                botMsgDiv.textContent = data.reply;
+
+                if (data.movie_id) {
+                    const linkDiv = document.createElement('div');
+                    const link = document.createElement('a');
+                    link.href = `/watch/${data.movie_id}`;
+                    link.className = 'recommend-btn';
+                    link.style.cssText = 'display:inline-block; margin-top:10px; padding:5px 10px; background:#E50914; color:white; border-radius:5px; text-decoration:none; font-size:0.8rem;';
+                    link.textContent = 'Önerilen Filme Git';
+                    linkDiv.appendChild(link);
+                    botMsgDiv.appendChild(linkDiv);
+                }
+
+                if (data.log_id && !isLiveChat) {
+                    const feedbackDiv = document.createElement('div');
+                    feedbackDiv.style.cssText = 'margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 5px; font-size: 0.8rem;';
+
+                    const thumbUp = document.createElement('span');
+                    thumbUp.style.cssText = 'cursor:pointer; margin-right:10px;';
+                    thumbUp.textContent = '👍 İyi';
+                    thumbUp.onclick = function () { sendFeedback(data.log_id, true, this); };
+
+                    const thumbDown = document.createElement('span');
+                    thumbDown.style.cssText = 'cursor:pointer;';
+                    thumbDown.textContent = '👎 Kötü';
+                    thumbDown.onclick = function () { sendFeedback(data.log_id, false, this); };
+
+                    feedbackDiv.appendChild(thumbUp);
+                    feedbackDiv.appendChild(thumbDown);
+                    botMsgDiv.appendChild(feedbackDiv);
+                }
+
+                chatMessages.appendChild(botMsgDiv);
+
+                // 4. Öneri Butonlarını Ekrana Bas (Eğer Varsa)
+                if (data.buttons && data.buttons.length > 0) {
+                    const suggestionsDiv = document.createElement('div');
+                    suggestionsDiv.className = 'chat-suggestions';
+                    suggestionsDiv.style.cssText = 'display: flex; flex-direction: column; gap: 8px; margin-top: 5px; margin-bottom: 10px; padding-left: 10px; padding-right: 20%;';
+
+                    data.buttons.forEach(btnText => {
+                        const btn = document.createElement('button');
+                        btn.style.cssText = 'background: rgba(229, 9, 20, 0.1); border: 1px solid #E50914; color: white; padding: 8px 15px; border-radius: 20px; cursor: pointer; text-align: left; font-size: 0.85rem; transition: all 0.3s ease;';
+                        btn.textContent = btnText;
+                        btn.onclick = function () {
+                            document.getElementById('chat-input').value = btnText;
+                            sendMessage();
+                        };
+                        suggestionsDiv.appendChild(btn);
+                    });
+                    chatMessages.appendChild(suggestionsDiv);
+                }
+
+            } catch (error) {
+                console.error("Chat Error:", error);
+                const typingEl = document.getElementById(typingId);
+                if (typingEl) typingEl.remove();
+                const errDiv = document.createElement('div');
+                errDiv.className = 'message bot-message';
+                errDiv.style.color = '#ff4444';
+                errDiv.textContent = 'Bağlantı hatası oluştu.';
+                chatMessages.appendChild(errDiv);
+            }
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function sendFeedback(logId, isPositive, element) {
+            const parentDiv = element.parentElement;
+            parentDiv.innerHTML = `<span style="color: #2ecc71; font-weight: bold;">Teşekkürler!</span>`;
+            try {
+                await fetch('/api/chat/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ log_id: logId, is_positive: isPositive })
+                });
+            } catch (error) {
+                console.error('Feedback hatası:', error);
+            }
+        }
+    </script>
+    <a href="https://t.me/FilmAsistanBot" target="_blank" rel="noopener noreferrer" id="telegram-float-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512" class="tg-svg-icon">
+            <path
+                d="M248 8C111 8 0 119 0 256s111 248 248 248 248-111 248-248S385 8 248 8zm121.8 169.9l-40.7 191.8c-3 13.6-11.1 16.9-22.4 10.5l-62-45.7-29.9 28.8c-3.3 3.3-6.1 6.1-12.5 6.1l4.4-63.1 114.9-103.8c5-4.4-1.1-6.9-7.7-2.5l-142 89.4-61.2-19.1c-13.3-4.2-13.6-13.3 2.8-19.7l239.1-92.2c11.1-4 20.8 2.7 17.2 19.5z" />
+        </svg>
+        <span>Telegram</span>
+    </a>
+
+    <style>
+        /* Telegram Butonu Özel Stilleri */
+        #telegram-float-btn {
+            position: fixed;
+            bottom: 30px;
+            /* Ekranın en altından 30px yukarıda */
+            right: 30px;
+            /* Ekranın sağından 30px içeride */
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #2abeef, #229ed9);
+            color: #ffffff !important;
+            text-decoration: none !important;
+            padding: 12px 22px;
+            border-radius: 50px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-weight: 600;
+            font-size: 15px;
+            box-shadow: 0 4px 15px rgba(34, 158, 217, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        #telegram-float-btn .tg-svg-icon {
+            width: 20px;
+            height: 20px;
+            fill: #ffffff;
+            margin-right: 10px;
+        }
+
+        #telegram-float-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(34, 158, 217, 0.6);
+            background: linear-gradient(135deg, #229ed9, #1e87ba);
+        }
+
+        /* Mobil uyumluluk */
+        @media (max-width: 576px) {
+            #telegram-float-btn {
+                bottom: 20px;
+                right: 20px;
+                padding: 10px 18px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</body>
+
+</html>
+
+</html>

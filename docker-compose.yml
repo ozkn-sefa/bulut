@@ -1,0 +1,13 @@
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - ./key.json:/app/key.json:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+      - SENTRY_DSN=${SENTRY_DSN}
+    restart: unless-stopped

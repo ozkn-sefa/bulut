@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kayıt Ol - HDFilmCenneti</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/player.css') }}">
+    <style>
+        @media (max-width: 768px) {
+            header {
+                justify-content: center !important;
+                padding: 20px 5% !important;
+            }
+
+            .auth-card {
+                padding: 30px !important;
+                border-radius: 0 !important;
+                min-height: 80vh;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+
+            .auth-wrapper {
+                padding: 0 !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header style="width: 100%; padding: 30px 5%; display: flex; justify-content: space-between; align-items: center;">
+        <a href="/"
+            style="color: #E50914; font-weight: 900; font-size: 1.5rem; letter-spacing: 2px; text-decoration: none;">HDFilmCenneti</a>
+    </header>
+
+    <div class="auth-wrapper">
+        <div class="auth-card">
+            <h2>Hemen Kaydol</h2>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <form action="{{ url_for('signup') }}" method="POST">
+                <div class="form-group">
+                    <label>KULLANICI ADI</label>
+                    <input type="text" name="username" class="form-control" placeholder="Kullanıcı adınız" required>
+                </div>
+                <div class="form-group">
+                    <label>E-POSTA</label>
+                    <input type="email" name="email" class="form-control" placeholder="eposta@adresiniz.com" required>
+                </div>
+                <div class="form-group">
+                    <label>ŞİFRE</label>
+                    <input type="password" name="password" class="form-control" placeholder="En az 6 karakter"
+                        minlength="6" required>
+                </div>
+                <button type="submit" class="btn-primary">KAYIT OL</button>
+            </form>
+
+            <div class="auth-footer">
+                Zaten hesabınız var mı? <a href="{{ url_for('login') }}">Giriş Yapın</a>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>
